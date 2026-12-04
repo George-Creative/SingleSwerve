@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FTC Panels 遙測錄製與連射分析器</title>
+<link rel="stylesheet" href="../_shared/ftc-theme.css" />
+<script src="../_shared/ftc-shell.js"></script>
+<style>
+  :root { --tool-accent: #38bdf8; }
+  .chan-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+  .chan-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-radius: 7px; background: var(--panel-2);
+    border: 1px solid var(--border); font-size: 12.5px;
+  }
+  .chan-left { display: flex; align-items: center; gap: 7px; overflow: hidden; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .chan-val { font-family: Consolas, monospace; color: var(--text-dim); font-weight: 700; }
+  .chart-wrap { height: 370px; }
+
+  /* Light Theme Refinements */
+  html[data-theme="light"] .chan-item {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.08);
+  }
+</style>
+</head>
+<body data-tool="telemetry" data-root="../">
+<header class="tool-header">
+  <div class="brand">
+    <div class="brand-icon">REC</div>
+    <h1>FTC Panels 遙測錄製與連射分析器</h1>
+    <span id="connBadge" class="badge"><span class="dot"></span>未連線</span>
+    <span id="recBadge" class="badge"><span class="dot"></span>待機</span>
+  </div>
+  <div class="bar">
+    <div class="input-group" title="Control Hub IP 與 Panels WebSocket Port">
+      <input id="hostIp" value="192.168.43.1" style="width:120px" />
+      <span class="sep">:</span>
+      <input id="wsPort" value="8002" style="width:58px" />
+    </div>
+    <button id="btnConn" onclick="toggleConnect()">連線 Panels</button>
+    <button id="btnRec" class="green sm" onclick="toggleRecord()">● 開始錄製</button>
+    <button class="amber sm" onclick="addMarker()">⚑ 標記射球 (M)</button>
+    <button class="secondary sm" onclick="exportCsv()">匯出 CSV</button>
+    <button class="secondary sm" onclick="document.getElementById('csvIn').click()">載入 CSV 回放</button>
+    <input id="csvIn" type="file" accept=".csv" style="display:none" onchange="importCsv(event)" />
+  </div>
+</header>
+
+<main class="workspace narrow-side">
+  <div class="col">
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="step-num">1</span>偵測到的遙測通道</h2>
+        <button class="secondary xs" onclick="clearData()">清空資料</button>
+      </div>
+      <div id="chanList" class="chan-list">
+        <div style="font-size:12px; color:var(--muted)">連線 Panels 後會自動偵測所有數值型 Telemetry Key。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="step-num">2</span>顯示與分析設定</h2>
+      </div>
+      <div class="form-grid">
+        <div class="field full">
+          <label>時間視窗（秒）</label>
+          <input id="winSec" type="number" value="15" min="3" max="120" />
+        </div>
+        <div class="field full">
+          <label>連射分析 RPM Key</label>
+          <input id="rpmKey" value="currentRPM" />
+        </div>
+        <div class="field full">
+          <label>目標 RPM Key</label>
+          <input id="targetKey" value="targetRPM" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="secondary" onclick="analyzeShots()">重新分析射球掉速與恢復</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="hud-grid">
+      <div class="hud-box"><div class="hud-label">已錄製幀數</div><div id="stFrames" class="hud-val">0</div></div>
+      <div class="hud-box"><div class="hud-label">錄製時長</div><div id="stDur" class="hud-val">0.0 s</div></div>
+      <div class="hud-box"><div class="hud-label">標記點數</div><div id="stMarks" class="hud-val" style="color:var(--amber)">0</div></div>
+      <div class="hud-box"><div class="hud-label">最大掉速 / 平均恢復</div><div id="stDrop" class="hud-val" style="font-size:16px; color:var(--accent)">--</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>多通道即時波形（可滾動檢視回放）</h2>
+        <span style="font-size:12px; color:var(--muted)">按鍵盤 <code>M</code> 可於發射瞬間打標記</span>
+      </div>
+      <div class="chart-wrap"><canvas id="waveCanvas"></canvas></div>
+      <div style="display:flex; align-items:center; gap:10px; margin-top:9px;">
+        <span style="font-size:12px; color:var(--muted)">時間軸：</span>
+        <input id="scrub" type="range" min="0" max="100" value="100" style="flex:1" oninput="followLive = (Number(this.value) >= 99)" />
+        <button class="secondary xs" onclick="followLive=true; document.getElementById('scrub').value=100;">回到即時</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>連射掉速與恢復時間分析（依標記點或自動偵測 RPM 驟降）</h2>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>事件</th><th>時間 (s)</th><th>射前 RPM</th><th>最低 RPM</th><th>掉速幅度</th><th>恢復至 95% 耗時</th></tr></thead>
+          <tbody id="shotBody"><tr><td colspan="6" style="text-align:center; color:var(--muted)">尚無射球事件（錄製時按 M 標記，或點擊「重新分析」）</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const PALETTE = ["#22c55e", "#f59e0b", "#38bdf8", "#a78bfa", "#f43f5e", "#14b8a6", "#eab308", "#fb7185"];
+let ws = null;
+let recording = false;
+let followLive = true;
+let startEpochMs = 0;
+
+let channels = {}; // key -> { color, enabled, lastVal }
+let frames = [];   // { t, values: { key: num } }
+let markers = [];  // { t, label }
+
+function ensureChannel(key) {
+  if (!channels[key]) {
+    const idx = Object.keys(channels).length;
+    channels[key] = {
+      color: PALETTE[idx % PALETTE.length],
+      enabled: idx < 4,
+      lastVal: 0
+    };
+    renderChannelList();
+  }
+  return channels[key];
+}
+
+function renderChannelList() {
+  const box = document.getElementById("chanList");
+  box.innerHTML = "";
+  const keys = Object.keys(channels);
+  if (!keys.length) {
+    box.innerHTML = `<div style="font-size:12px; color:var(--muted)">尚無通道。</div>`;
+    return;
+  }
+  for (const k of keys) {
+    const ch = channels[k];
+    const row = document.createElement("div");
+    row.className = "chan-item";
+    row.innerHTML = `
+      <label class="chan-left" style="cursor:pointer">
+        <input type="checkbox" ${ch.enabled ? "checked" : ""} onchange="channels['${k.replace(/'/g,"\\'")}'].enabled = this.checked" />
+        <span class="swatch" style="background:${ch.color}"></span>
+        <span title="${k}" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${k}</span>
+      </label>
+      <span id="cv_${btoa(unescape(encodeURIComponent(k))).replace(/=/g,'')}" class="chan-val">${ch.lastVal.toFixed(1)}</span>
+    `;
+    box.appendChild(row);
+  }
+}
+
+function updateChannelValuesDom(vals) {
+  for (const [k, v] of Object.entries(vals)) {
+    const id = "cv_" + btoa(unescape(encodeURIComponent(k))).replace(/=/g, "");
+    const el = document.getElementById(id);
+    if (el) el.textContent = v.toFixed(1);
+  }
+}
+
+function toggleConnect() {
+  if (ws && ws.readyState === WebSocket.OPEN) { ws.close(); return; }
+  const ip = document.getElementById("hostIp").value.trim();
+  const port = document.getElementById("wsPort").value.trim();
+  ws = new WebSocket(`ws://${ip}:${port}/`);
+  ws.onopen = () => {
+    const b = document.getElementById("connBadge");
+    b.className = "badge ok"; b.textContent = "已連線 Panels";
+    document.getElementById("btnConn").textContent = "中斷連線";
+  };
+  ws.onclose = () => {
+    const b = document.getElementById("connBadge");
+    b.className = "badge"; b.textContent = "未連線";
+    document.getElementById("btnConn").textContent = "連線 Panels";
+  };
+  ws.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data);
+      const vals = {};
+      if (m.pluginID === "com.bylazar.telemetry") {
+        const lines = Array.isArray(m.data) ? m.data : (m.data?.lines || []);
+        for (const line of lines) {
+          const s = String(line);
+          const idx = s.indexOf(":");
+          if (idx < 0) continue;
+          const k = s.slice(0, idx).trim();
+          const v = parseFloat(s.slice(idx + 1).trim());
+          if (isFinite(v)) vals[k] = v;
+        }
+      } else if (m.pluginID === "com.bylazar.battery") {
+        const v = typeof m.data === "number" ? m.data : (m.data?.voltage ?? m.data?.value);
+        if (typeof v === "number" && isFinite(v)) vals["batteryV"] = v;
+      }
+
+      if (Object.keys(vals).length > 0) {
+        for (const [k, v] of Object.entries(vals)) {
+          ensureChannel(k).lastVal = v;
+        }
+        updateChannelValuesDom(vals);
+
+        if (recording) {
+          if (startEpochMs === 0) startEpochMs = performance.now();
+          const t = (performance.now() - startEpochMs) / 1000.0;
+          const merged = {};
+          for (const [k, ch] of Object.entries(channels)) merged[k] = ch.lastVal;
+          frames.push({ t, values: merged });
+          updateStats();
+        }
+      }
+    } catch {}
+  };
+}
+
+function toggleRecord() {
+  recording = !recording;
+  const btn = document.getElementById("btnRec");
+  const badge = document.getElementById("recBadge");
+  if (recording) {
+    if (frames.length === 0) startEpochMs = performance.now();
+    btn.className = "danger"; btn.textContent = "■ 停止錄製";
+    badge.className = "badge rec"; badge.textContent = "● 錄製中";
+  } else {
+    btn.className = "green"; btn.textContent = "● 開始錄製";
+    badge.className = "badge"; badge.textContent = "已暫停";
+    analyzeShots();
+  }
+}
+
+function addMarker() {
+  const t = frames.length ? frames[frames.length - 1].t : 0;
+  markers.push({ t, label: `Shot #${markers.length + 1}` });
+  updateStats();
+  analyzeShots();
+}
+
+function clearData() {
+  frames = []; markers = []; startEpochMs = 0;
+  updateStats();
+  document.getElementById("shotBody").innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted)">已清空資料</td></tr>`;
+}
+
+function updateStats() {
+  document.getElementById("stFrames").textContent = frames.length;
+  const dur = frames.length ? frames[frames.length - 1].t : 0;
+  document.getElementById("stDur").textContent = dur.toFixed(1) + " s";
+  document.getElementById("stMarks").textContent = markers.length;
+}
+
+function analyzeShots() {
+  if (frames.length < 10) return;
+  const rpmK = Object.keys(channels).find(k => k.toLowerCase() === document.getElementById("rpmKey").value.trim().toLowerCase()) ||
+               Object.keys(channels).find(k => /current.*rpm|actual.*rpm/i.test(k));
+  if (!rpmK) return;
+
+  // Detect dips automatically if no markers, or analyze around markers
+  const events = [];
+  if (markers.length > 0) {
+    for (const mk of markers) {
+      const idx = frames.findIndex(f => f.t >= mk.t);
+      if (idx >= 0) events.push({ label: mk.label, idx });
+    }
+  } else {
+    // Auto-detect sudden drop > 120 RPM within 0.35s while spinning > 1500 RPM
+    let cooldown = 0;
+    for (let i = 3; i < frames.length - 5; i++) {
+      if (frames[i].t < cooldown) continue;
+      const pre = frames[i - 2].values[rpmK] ?? 0;
+      const cur = frames[i].values[rpmK] ?? 0;
+      if (pre > 1500 && pre - cur > 120) {
+        events.push({ label: `自動偵測 #${events.length + 1}`, idx: i - 2 });
+        cooldown = frames[i].t + 0.8;
+      }
+    }
+  }
+
+  const tbody = document.getElementById("shotBody");
+  if (!events.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted)">未偵測到明顯掉速事件（可按 M 手動標記）</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = "";
+  let maxDrop = 0, recSum = 0, recCount = 0;
+  for (const ev of events) {
+    const t0 = frames[ev.idx].t;
+    const preRpm = frames[ev.idx].values[rpmK] ?? 0;
+    let minRpm = preRpm, minIdx = ev.idx;
+    for (let j = ev.idx; j < frames.length && frames[j].t <= t0 + 0.8; j++) {
+      const v = frames[j].values[rpmK] ?? preRpm;
+      if (v < minRpm) { minRpm = v; minIdx = j; }
+    }
+    const drop = Math.max(0, preRpm - minRpm);
+    if (drop > maxDrop) maxDrop = drop;
+
+    const targetRecover = preRpm * 0.95;
+    let recTime = null;
+    for (let j = minIdx + 1; j < frames.length && frames[j].t <= t0 + 3.0; j++) {
+      if ((frames[j].values[rpmK] ?? 0) >= targetRecover) {
+        recTime = frames[j].t - frames[minIdx].t;
+        break;
+      }
+    }
+    if (recTime !== null) { recSum += recTime; recCount++; }
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${ev.label}</td>
+      <td>${t0.toFixed(2)}</td>
+      <td>${preRpm.toFixed(0)}</td>
+      <td>${minRpm.toFixed(0)}</td>
+      <td style="color:var(--amber)">-${drop.toFixed(0)} RPM</td>
+      <td style="color:var(--green)">${recTime !== null ? recTime.toFixed(3) + " s" : ">3.0 s"}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+  document.getElementById("stDrop").textContent =
+    `-${maxDrop.toFixed(0)} RPM / ${recCount ? (recSum / recCount).toFixed(2) + "s" : "--"}`;
+}
+
+function drawWave() {
+  const c = document.getElementById("waveCanvas");
+  const rect = c.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(rect.width * dpr) || c.height !== Math.round(rect.height * dpr)) {
+    c.width = Math.round(rect.width * dpr); c.height = Math.round(rect.height * dpr);
+  }
+  const ctx = c.getContext("2d");
+  ctx.save(); ctx.scale(dpr, dpr);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 52, padR = 16, padT = 16, padB = 26;
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+  const winSec = Math.max(3, parseFloat(document.getElementById("winSec").value) || 15);
+  const totalT = frames.length ? frames[frames.length - 1].t : winSec;
+  const scrubPct = followLive ? 1.0 : Number(document.getElementById("scrub").value) / 100.0;
+  const endT = Math.max(winSec, totalT * scrubPct);
+  const startT = Math.max(0, endT - winSec);
+
+  const activeKeys = Object.keys(channels).filter(k => channels[k].enabled);
+  const vis = frames.filter(f => f.t >= startT && f.t <= endT);
+
+  let minY = Infinity, maxY = -Infinity;
+  for (const f of vis) {
+    for (const k of activeKeys) {
+      const v = f.values[k];
+      if (isFinite(v)) { if (v < minY) minY = v; if (v > maxY) maxY = v; }
+    }
+  }
+  if (!isFinite(minY) || !isFinite(maxY)) { minY = 0; maxY = 4500; }
+  if (maxY - minY < 10) { minY -= 5; maxY += 5; }
+  const margin = (maxY - minY) * 0.1;
+  minY -= margin; maxY += margin;
+
+  const xOf = t => padL + ((t - startT) / winSec) * plotW;
+  const yOf = v => padT + plotH - ((v - minY) / (maxY - minY)) * plotH;
+
+  // Grid
+  ctx.strokeStyle = "#1c2944"; ctx.fillStyle = "#7a8fb0"; ctx.font = "11px Consolas, monospace";
+  ctx.textAlign = "right";
+  for (let i = 0; i <= 5; i++) {
+    const val = minY + (maxY - minY) * (i / 5);
+    const py = yOf(val);
+    ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+    ctx.fillText(val.toFixed(0), padL - 6, py + 4);
+  }
+
+  // Markers
+  for (const mk of markers) {
+    if (mk.t < startT || mk.t > endT) continue;
+    const mx = xOf(mk.t);
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.7)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, h - padB); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#fde68a"; ctx.textAlign = "left";
+    ctx.fillText(mk.label, mx + 4, padT + 12);
+  }
+
+  // Curves
+  for (const k of activeKeys) {
+    ctx.strokeStyle = channels[k].color; ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (const f of vis) {
+      const v = f.values[k];
+      if (!isFinite(v)) continue;
+      const px = xOf(f.t), py = yOf(v);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  ctx.restore();
+  requestAnimationFrame(drawWave);
+}
+requestAnimationFrame(drawWave);
+
+function exportCsv() {
+  if (!frames.length) { FTCToast.show("尚無錄製資料可匯出", "warn"); return; }
+  const keys = Object.keys(channels);
+  const header = ["time_s", ...keys].join(",");
+  const rows = frames.map(f => [f.t.toFixed(4), ...keys.map(k => (f.values[k] ?? ""))].join(","));
+  const blob = new Blob(["\uFEFF" + [header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `ftc_telemetry_${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.csv`;
+  a.click();
+}
+
+function importCsv(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = reader.result.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+    if (lines.length < 2) return;
+    const headers = lines[0].split(",").map(s => s.trim());
+    const keys = headers.slice(1);
+    channels = {}; frames = []; markers = [];
+    keys.forEach(k => ensureChannel(k));
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(",");
+      const t = parseFloat(cols[0]);
+      if (!isFinite(t)) continue;
+      const values = {};
+      keys.forEach((k, idx) => {
+        const v = parseFloat(cols[idx + 1]);
+        if (isFinite(v)) { values[k] = v; channels[k].lastVal = v; }
+      });
+      frames.push({ t, values });
+    }
+    renderChannelList();
+    updateStats();
+    analyzeShots();
+  };
+  reader.readAsText(file);
+}
+
+window.addEventListener("keydown", (e) => {
+  if ((e.key === "m" || e.key === "M") && document.activeElement.tagName !== "INPUT") addMarker();
+});
+</script>
+</body>
+</html>

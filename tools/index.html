@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ftc/tools — FTC 工程工具箱</title>
+<link rel="stylesheet" href="./_shared/ftc-theme.css" />
+<script src="./_shared/ftc-shell.js"></script>
+<style>
+  .hub-wrap {
+    width: 100%; max-width: 1140px; margin: 0 auto;
+    padding: 40px 24px 64px;
+  }
+
+  /* ==================== HERO ==================== */
+  .hero {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 20px; padding-bottom: 28px; margin-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero-left { display: flex; flex-direction: column; gap: 8px; }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--accent-dim); border: 1px solid rgba(56, 189, 248, 0.25);
+    color: var(--accent); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .eyebrow-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px var(--accent);
+  }
+  .hero h1 {
+    margin: 0; font-size: 34px; font-weight: 800;
+    letter-spacing: -0.035em; line-height: 1.15;
+    background: linear-gradient(105deg, var(--text) 32%, var(--accent) 72%, var(--purple) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 520px; }
+
+  /* Control Hub Quick-Connect Widget */
+  .ping-card {
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 10px 12px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm), var(--specular);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .ping-card:focus-within {
+    border-color: var(--border-bright);
+    box-shadow: var(--shadow-sm), 0 0 0 3px var(--accent-dim);
+  }
+  .ping-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .ping-title {
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em;
+    text-transform: uppercase; color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .ping-bar {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+
+  /* ==================== SECTION HEADS ==================== */
+  .section-head {
+    display: flex; align-items: center; gap: 10px;
+    margin: 30px 0 16px;
+  }
+  .section-head h2 {
+    margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text-dim);
+    letter-spacing: 0.04em; white-space: nowrap;
+  }
+  .section-count {
+    display: inline-grid; place-items: center;
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--muted); font-size: 11px; font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .section-line {
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border) 0%, transparent 100%);
+  }
+
+  /* ==================== TOOL CARDS ==================== */
+  .tool-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .tool-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 22px; display: flex; flex-direction: column; justify-content: space-between;
+    gap: 20px; box-shadow: var(--shadow), var(--specular);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    will-change: transform;
+  }
+  .tool-card::after {
+    content: "";
+    position: absolute; top: 0; left: 20px; right: 20px; height: 2px;
+    border-radius: 0 0 4px 4px;
+    background: linear-gradient(90deg, transparent, var(--card-accent, var(--accent)), transparent);
+    opacity: 0;
+    transform: scaleX(0.45);
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tool-card:hover {
+    border-color: var(--card-accent, var(--border-bright));
+    box-shadow: 0 18px 38px -16px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05), var(--specular);
+  }
+  html[data-theme="light"] .tool-card:hover {
+    box-shadow: 0 18px 34px -14px rgba(15, 23, 42, 0.14), var(--specular);
+  }
+  .tool-card:hover::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .tool-top {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    margin-bottom: 14px;
+  }
+  .tool-icon {
+    width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: var(--card-tint, var(--accent-dim));
+    border: 1px solid var(--card-border, var(--border));
+    color: var(--card-accent, var(--accent));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  }
+  .tool-card:hover .tool-icon {
+    transform: scale(1.06) translateY(-1px);
+    box-shadow: 0 0 20px -2px var(--card-glow, var(--accent-dim)), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .tool-icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  .tool-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 8px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  .tool-code::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--card-accent, var(--accent));
+    box-shadow: 0 0 8px var(--card-accent, var(--accent));
+  }
+  .tool-card:hover .tool-code {
+    color: var(--card-accent, var(--text));
+    border-color: var(--card-border, var(--border-bright));
+  }
+
+  .tool-card h3 {
+    margin: 0 0 6px; font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .tool-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.58; }
+
+  .tag-list {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px;
+  }
+  .tag {
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  /* ==================== ACTION BUTTONS ==================== */
+  .btn-link {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    width: 100%; height: 36px; padding: 0 14px; border-radius: 8px; text-decoration: none;
+    font-size: 13px; font-weight: 600;
+    transition: opacity 0.15s, background 0.18s, border-color 0.18s, transform 0.2s, box-shadow 0.2s, color 0.18s;
+  }
+  .btn-link .arrow {
+    display: inline-block;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-link:hover .arrow { transform: translateX(3px); }
+  .btn-link.primary {
+    background: var(--primary); color: var(--primary-fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .btn-link.primary:hover {
+    opacity: 0.96;
+    box-shadow: 0 8px 20px -6px var(--card-glow, var(--accent-dim));
+  }
+  .btn-link.outline {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+  }
+  .btn-link.outline:hover {
+    background: var(--panel-hover); border-color: var(--border-bright);
+  }
+
+  /* ==================== FOOTER ==================== */
+  .hub-footer {
+    margin-top: 44px; padding-top: 18px;
+    border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; font-size: 12px; color: var(--muted);
+  }
+  .footer-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .footer-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  /* ==================== LIGHT THEME HUB REFINEMENTS ==================== */
+  html[data-theme="light"] .hero-eyebrow {
+    background: rgba(2, 132, 199, 0.08);
+    border-color: rgba(2, 132, 199, 0.22);
+    color: #0369a1;
+  }
+  html[data-theme="light"] .hero h1 {
+    background: linear-gradient(105deg, #0f172a 28%, #0369a1 68%, #6d28d9 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  html[data-theme="light"] .ping-card {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(15, 23, 42, 0.09);
+  }
+  html[data-theme="light"] .tool-card {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(15, 23, 42, 0.085);
+  }
+  html[data-theme="light"] .tool-card:hover {
+    background: #ffffff;
+    box-shadow: 0 18px 36px -14px var(--card-glow, rgba(15, 23, 42, 0.14)), 0 2px 6px rgba(15, 23, 42, 0.04), var(--specular);
+  }
+  html[data-theme="light"] .tool-icon {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  }
+  html[data-theme="light"] .tool-code,
+  html[data-theme="light"] .tag,
+  html[data-theme="light"] .section-count,
+  html[data-theme="light"] .footer-pill {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.09);
+    color: #475569;
+  }
+  html[data-theme="light"] .btn-link.primary {
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    color: #f8fafc;
+    box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  html[data-theme="light"] .btn-link.outline {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.13);
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  html[data-theme="light"] .btn-link.outline:hover {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.24);
+  }
+</style>
+</head>
+<body data-tool="home" data-root="./">
+
+<div class="hub-wrap">
+  <section class="hero">
+    <div class="hero-left">
+      <span class="hero-eyebrow"><span class="eyebrow-dot"></span>FTC Robotics Engineering Suite</span>
+      <h1>FTC 工具箱</h1>
+      <p>專為 FTC 機器人打造的離線調參、射球查表擬合與 Bylazar Panels 遙測分析工作台。</p>
+    </div>
+
+    <div class="ping-card">
+      <div class="ping-head">
+        <span class="ping-title">Control Hub · WebSocket</span>
+        <span id="pingBadge" class="badge"><span class="dot"></span>未檢測</span>
+      </div>
+      <div class="ping-bar">
+        <div class="input-group" style="height:32px">
+          <input id="hubIp" value="192.168.43.1" style="width:118px; font-size:12.5px" />
+          <span class="sep">:</span>
+          <input id="hubPort" value="8002" style="width:54px; font-size:12.5px" />
+        </div>
+        <button class="sm" onclick="testPanelsConnection()">測試連線</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h2>網頁工具</h2>
+    <span class="section-count">3</span>
+    <span class="section-line"></span>
+  </div>
+
+  <div class="tool-grid">
+    <article class="tool-card" style="--card-accent: var(--green); --card-tint: var(--green-dim); --card-border: rgba(34, 197, 94, 0.32); --card-glow: rgba(34, 197, 94, 0.24);">
+      <div>
+        <div class="tool-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 9-10"/><path d="M16 6h5v5"/></svg>
+          </div>
+          <span class="tool-code">01 / PIDF</span>
+        </div>
+        <h3>PIDF 自動調參</h3>
+        <p>自動校正飛輪 kF / kP / kI、監測穩態誤差並一鍵產出 Java 參數。</p>
+        <div class="tag-list">
+          <span class="tag">kF / kP / kI</span>
+          <span class="tag">階躍響應</span>
+          <span class="tag">Java 匯出</span>
+        </div>
+      </div>
+      <a class="btn-link primary" href="./pidf-autotuner/index.html">開啟工具 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="tool-card" style="--card-accent: var(--amber); --card-tint: var(--amber-dim); --card-border: rgba(245, 158, 11, 0.32); --card-glow: rgba(245, 158, 11, 0.24);">
+      <div>
+        <div class="tool-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          </div>
+          <span class="tool-code">02 / LUT</span>
+        </div>
+        <h3>射球查表與擬合</h3>
+        <p>建立距離對轉速 / 仰角查表，支援多項式曲線擬合與程式碼自動生成。</p>
+        <div class="tag-list">
+          <span class="tag">InterpolatingMap</span>
+          <span class="tag">曲線擬合</span>
+          <span class="tag">即時試算</span>
+        </div>
+      </div>
+      <a class="btn-link primary" href="./shooter-lookup-tuner/index.html">開啟工具 <span class="arrow">→</span></a>
+    </article>
+
+    <article class="tool-card" style="--card-accent: var(--accent); --card-tint: var(--accent-dim); --card-border: rgba(56, 189, 248, 0.32); --card-glow: rgba(56, 189, 248, 0.24);">
+      <div>
+        <div class="tool-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 4 12 3-7 2 1h4.5"/></svg>
+          </div>
+          <span class="tool-code">03 / REC</span>
+        </div>
+        <h3>遙測錄製分析</h3>
+        <p>即時錄製多通道波形、標記射球事件、分析連射掉速與 CSV 離線回放。</p>
+        <div class="tag-list">
+          <span class="tag">多通道波形</span>
+          <span class="tag">連射掉速</span>
+          <span class="tag">CSV 回放</span>
+        </div>
+      </div>
+      <a class="btn-link primary" href="./telemetry-recorder/index.html">開啟工具 <span class="arrow">→</span></a>
+    </article>
+  </div>
+
+  <div class="section-head">
+    <h2>其他工具</h2>
+    <span class="section-count">2</span>
+    <span class="section-line"></span>
+  </div>
+
+  <div class="tool-grid">
+    <article class="tool-card" style="--card-accent: var(--purple); --card-tint: var(--purple-dim); --card-border: rgba(167, 139, 250, 0.32); --card-glow: rgba(167, 139, 250, 0.24);">
+      <div>
+        <div class="tool-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+          </div>
+          <span class="tool-code">04 / HUB</span>
+        </div>
+        <h3>Control Hub 管理</h3>
+        <p>一鍵無線 ADB 連線、快速部署 APK 與即時 Logcat 除錯監控腳本。</p>
+        <div class="tag-list">
+          <span class="tag">無線 ADB</span>
+          <span class="tag">APK 部署</span>
+          <span class="tag">Logcat</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <a class="btn-link primary" href="./hub-manager/啟動Hub工具箱.bat" download="啟動Hub工具箱.bat" onclick="FTCToast.show('已開始下載 啟動Hub工具箱.bat', 'ok')">下載 .bat <span class="arrow">↓</span></a>
+        <a class="btn-link outline" href="./hub-manager/hub_manager.ps1" download="hub_manager.ps1" onclick="FTCToast.show('已開始下載 hub_manager.ps1', 'ok')" style="width:auto; white-space:nowrap;">.ps1 <span class="arrow">↓</span></a>
+      </div>
+    </article>
+
+    <article class="tool-card" style="--card-accent: var(--pink); --card-tint: var(--pink-dim); --card-border: rgba(244, 114, 182, 0.32); --card-glow: rgba(244, 114, 182, 0.24);">
+      <div>
+        <div class="tool-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </div>
+          <span class="tool-code">05 / PANELS</span>
+        </div>
+        <h3>Bylazar Panels</h3>
+        <p>直接前往 Control Hub 原生 Panels 網頁儀表板進行即時參數檢視。</p>
+        <div class="tag-list">
+          <span class="tag">192.168.43.1</span>
+          <span class="tag">Port :8001</span>
+        </div>
+      </div>
+      <a class="btn-link outline" href="http://192.168.43.1:8001" target="_blank" rel="noopener">前往 :8001 <span class="arrow">↗</span></a>
+    </article>
+  </div>
+
+  <footer class="hub-footer">
+    <span>ftc/tools · 100% 離線可用，支援 Control Hub 現場環境</span>
+    <div class="footer-pills">
+      <span class="footer-pill">零外部相依</span>
+      <span class="footer-pill">深色 / 淺色主題</span>
+      <span class="footer-pill">右上角可切換 FX 省電模式</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+function testPanelsConnection() {
+  const ip = document.getElementById("hubIp").value.trim();
+  const port = document.getElementById("hubPort").value.trim();
+  const badge = document.getElementById("pingBadge");
+  badge.className = "badge warn";
+  badge.innerHTML = `<span class="dot"></span>檢測中...`;
+  try {
+    const ws = new WebSocket(`ws://${ip}:${port}/`);
+    const timer = setTimeout(() => {
+      try { ws.close(); } catch {}
+      badge.className = "badge err";
+      badge.innerHTML = `<span class="dot"></span>連線逾時`;
+      FTCToast.show("無法連線至 Panels", "warn");
+    }, 2500);
+    ws.onopen = () => {
+      clearTimeout(timer);
+      badge.className = "badge ok";
+      badge.innerHTML = `<span class="dot"></span>可連線`;
+      FTCToast.show("Panels 連線正常", "ok");
+      if (window.FTCFX) {
+        const r = badge.getBoundingClientRect();
+        window.FTCFX.burst(r.left + r.width / 2, r.top + r.height / 2, "34, 197, 94", 18);
+      }
+      ws.close();
+    };
+    ws.onerror = () => {
+      clearTimeout(timer);
+      badge.className = "badge err";
+      badge.innerHTML = `<span class="dot"></span>無法連線`;
+    };
+  } catch {
+    badge.className = "badge err";
+    badge.innerHTML = `<span class="dot"></span>位址錯誤`;
+  }
+}
+</script>
+</body>
+</html>
