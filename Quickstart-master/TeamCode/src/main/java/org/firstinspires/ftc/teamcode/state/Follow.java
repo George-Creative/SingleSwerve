@@ -21,7 +21,6 @@ public class Follow extends StateObject {
 
     @Override
     public void Loop(double timestamp, double deltaTime) {
-        follower.update();
     }
 
     @Override

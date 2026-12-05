@@ -34,7 +34,6 @@ public class To extends StateObject {
 
     @Override
     public void Loop(double timestamp, double deltaTime) {
-        follower.update();
     }
 
     @Override

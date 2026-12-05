@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystem.Intake;
 public class ManualControl extends OpObject {
     double headingOffset;
     double lockedHeading;
-    boolean headingLockEnabled = false;
+    boolean headingLockEnabled = true;
     boolean headingLocked = false;
     @Override
     public void Init() {
@@ -30,7 +30,7 @@ public class ManualControl extends OpObject {
     public void Start() {
         Drivetrain.getInstance().getFollower().setPose(OpModeStorage.autonomousEndPose);
         Drivetrain.getInstance().getFollower().update();
-        double currentHeading = (OpModeStorage.autonomousEndPose == null) ? OpModeStorage.autonomousEndPose.heading() :
+        double currentHeading = (OpModeStorage.autonomousEndPose != null) ? OpModeStorage.autonomousEndPose.heading() :
                                                                             Drivetrain.getInstance().getFollower().pose().heading();
         switch(OpModeStorage.team){
             case Blue:
