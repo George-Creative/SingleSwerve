@@ -37,8 +37,8 @@ import java.util.Locale;
  *   X        : 暫停／恢復伺服輸出
  */
 @Configurable
-@TeleOp(name = "3. Swerve Turn PIDF Tuner", group = "Pedro Swerve")
-public class    SwervePIDTuner extends OpMode {
+@TeleOp(name = "3. SwervePID調適", group = "SwerveTuner")
+public class SwervePIDTuner extends OpMode {
     public static int podIndex = 0;            // 0=LF, 1=RF, 2=LB, 3=RB, 4=ALL
     public static double kP = 0.30;
     public static double kI = 0.0;

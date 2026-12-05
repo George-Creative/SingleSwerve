@@ -29,7 +29,7 @@ import java.util.Locale;
  *    b. 按住 A 鍵：4 輪對齊 0° 並以低速 0.22 向前滾動（放開即停），
  *       確認 4 顆輪子都是「往前推進」；若哪顆往後轉，就反轉該顆的 driveDirection。
  */
-@TeleOp(name = "2. Swerve Offset & DriveDir Tuner", group = "Pedro Swerve")
+@TeleOp(name = "2. 編碼器偏移值調適", group = "SwerveTuner")
 public class SwerveOffsetsTuner extends OpMode {
     private static final double TEST_DRIVE_POWER = 0.22;
 

@@ -29,7 +29,7 @@ import java.util.Map;
  *   X : 將 Pinpoint 位姿歸零為 (0, 0, 0)
  *   左搖桿 / 右搖桿 : 車體座標手動駕駛（搖桿放開時依 IGNORE_ANGLE_CHANGES 停止轉向伺服）
  */
-@TeleOp(name = "LocalizationTest", group = "Pedro Swerve")
+@TeleOp(name = "LocalizationTest", group = "SwerveTuner")
 public class LocalizationTest extends OpMode {
     private static final String[] POD_NAMES = {"leftFront", "rightFront", "leftBack", "rightBack"};
     private static final String[] POD_LABELS = {"LF", "RF", "LB", "RB"};

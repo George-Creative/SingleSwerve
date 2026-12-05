@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.config.Config;
 
 @Configurable
-@TeleOp(name = "Turret Center Tuner (Panels)")
+@TeleOp(name = "轉盤中點調適", group = "tuner")
 public class TurretCenterTuner extends OpMode {
     public static double position = 0.5;
     public Servo turret;

@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.config.Config;
 
 @Configurable
-@TeleOp(name = "Flywheel PIDF Tuner (Panels)")
+@TeleOp(name = "飛輪轉速PIDF調適", group = "tuner") // 搭配tool工具包
 public class FlywheelPIDFTuner extends OpMode {
     public static double kp = 145.0;
     public static double ki = 0.0;
