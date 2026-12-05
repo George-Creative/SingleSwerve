@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystem.Intake;
 public class ManualControl extends OpObject {
     double headingOffset;
     double lockedHeading;
+    boolean headingLockEnabled = false;
     boolean headingLocked = false;
     @Override
     public void Init() {
@@ -29,12 +30,14 @@ public class ManualControl extends OpObject {
     public void Start() {
         Drivetrain.getInstance().getFollower().setPose(OpModeStorage.autonomousEndPose);
         Drivetrain.getInstance().getFollower().update();
+        double currentHeading = (OpModeStorage.autonomousEndPose == null) ? OpModeStorage.autonomousEndPose.heading() :
+                                                                            Drivetrain.getInstance().getFollower().pose().heading();
         switch(OpModeStorage.team){
             case Blue:
-                headingOffset = Drivetrain.getInstance().getFollower().pose().heading() - Math.toRadians(180);
+                headingOffset = currentHeading - Math.toRadians(180);
                 break;
             case Red:
-                headingOffset = Drivetrain.getInstance().getFollower().pose().heading() - Math.toRadians(0);
+                headingOffset = currentHeading - Math.toRadians(0);
                 break;
         }
 
@@ -55,7 +58,7 @@ public class ManualControl extends OpObject {
             lockedHeading = currentHeading;
         }
         if(gamepad1.triangleWasPressed()){
-            headingLocked = false;
+            headingLockEnabled = false;
         }
 
         double fwd = Math.abs(gamepad1.left_stick_y) > 0.05 ? -gamepad1.left_stick_y : 0.0;
@@ -65,22 +68,22 @@ public class ManualControl extends OpObject {
         DrivePowers powers = ManualDrive.fieldCentric(
                 fwd, str, turn, currentHeading - headingOffset
         );
-
-        if (Math.abs(turn) > 0.0) {
-            // 正在手動旋轉 -> 解除鎖定，持續追蹤當前角度
-            headingLocked = false;
-            lockedHeading = currentHeading;
-        } else if (Math.abs(fwd) > 0.0 || Math.abs(str) > 0.0) {
-            // 只在平移時：等角速度降下來再鎖住新角度，避免剛轉完又彈回去
-            if (!headingLocked && Math.abs(follower.velocity().omega) < 0.15) {
+        if(headingLockEnabled) {
+            if (Math.abs(turn) > 0.0) {
+                // 正在手動旋轉 -> 解除鎖定，持續追蹤當前角度
+                headingLocked = false;
                 lockedHeading = currentHeading;
-                headingLocked = true;
-            }
-            if (headingLocked) {
-                powers = ManualDrive.headingLock(follower, Config.teleopHeadingPID, powers, lockedHeading);
+            } else if (Math.abs(fwd) > 0.0 || Math.abs(str) > 0.0) {
+                // 只在平移時：等角速度降下來再鎖住新角度，避免剛轉完又彈回去
+                if (!headingLocked && Math.abs(follower.velocity().omega) < 0.15) {
+                    lockedHeading = currentHeading;
+                    headingLocked = true;
+                }
+                if (headingLocked) {
+                    powers = ManualDrive.headingLock(follower, Config.teleopHeadingPID, powers, lockedHeading);
+                }
             }
         }
-
         ManualDrive.driveOrHold(follower, powers);
 
 

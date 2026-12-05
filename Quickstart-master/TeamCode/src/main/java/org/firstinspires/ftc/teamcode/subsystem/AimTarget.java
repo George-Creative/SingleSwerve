@@ -75,6 +75,7 @@ public class AimTarget extends OpBehavior {
 
     @Override
     public void Stop() {
+        targetPose = null;
         follower = null;
         lastTurretTheta = 0.0;
     }

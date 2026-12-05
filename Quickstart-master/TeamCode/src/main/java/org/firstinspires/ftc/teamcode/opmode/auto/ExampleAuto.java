@@ -1,10 +1,13 @@
 package org.firstinspires.ftc.teamcode.opmode.auto;
 
 
+import com.pedropathing.math.Pose;
+
 import org.firstinspires.ftc.teamcode.arch.op.behavior.statemachine.StateObject;
 import org.firstinspires.ftc.teamcode.arch.op.behavior.statemachine.WaitForMillisecond;
 import org.firstinspires.ftc.teamcode.config.PathConfig;
 import org.firstinspires.ftc.teamcode.opmode.util.AutoBase;
+import org.firstinspires.ftc.teamcode.opmode.util.OpModeStorage;
 import org.firstinspires.ftc.teamcode.state.Follow;
 import org.firstinspires.ftc.teamcode.state.IntakeMode;
 import org.firstinspires.ftc.teamcode.subsystem.Intake;
@@ -12,8 +15,13 @@ import org.firstinspires.ftc.teamcode.subsystem.Intake;
 public class ExampleAuto extends AutoBase {
 
     @Override
-    public void setTeam() {
-        Red();  // Red() or Blue()
+    public OpModeStorage.Team setTeam() {
+        return OpModeStorage.Team.Red;
+    }
+
+    @Override
+    public Pose startPose() {
+        return new Pose(0,0,0);
     }
 
     @Override

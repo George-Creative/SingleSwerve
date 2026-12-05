@@ -16,7 +16,7 @@ public class To extends StateObject {
     public To(Pose pose){
         this.pose = pose;
     }
-    public To(Pose pose, Pose ctrlP){
+    public To(Pose ctrlP, Pose pose){
         this.pose = pose;
         this.ctrlP = ctrlP;
     }

@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmode.util;
 
+import com.pedropathing.math.Pose;
+
 import org.firstinspires.ftc.teamcode.arch.op.OpObject;
 import org.firstinspires.ftc.teamcode.arch.op.behavior.statemachine.StateMachine;
 import org.firstinspires.ftc.teamcode.arch.op.behavior.statemachine.StateObject;
@@ -11,6 +13,7 @@ public abstract class AutoBase extends OpObject {
     StateObject entryState;
     @Override
     public void Init() {
+        OpModeStorage.team = setTeam();
         stateMachine = new StateMachine();
         entryState = entryState();
         RegisterBehavior(stateMachine);
@@ -18,7 +21,9 @@ public abstract class AutoBase extends OpObject {
 
     @Override
     public void Start() {
-        stateMachine.Run(stateChain(entryState));
+        Drivetrain.getInstance().getFollower().setPose(startPose());
+        stateChain(entryState);
+        stateMachine.Run(entryState);
     }
 
     @Override
@@ -32,13 +37,9 @@ public abstract class AutoBase extends OpObject {
         entryState = null;
         OpModeStorage.autonomousEndPose = Drivetrain.getInstance().getFollower().pose();
     }
-    public abstract void setTeam();
-    protected void Red(){
-        OpModeStorage.team = OpModeStorage.Team.Red;
-    }
-    protected void Blue(){
-        OpModeStorage.team = OpModeStorage.Team.Blue;
-    }
+
+    public abstract OpModeStorage.Team setTeam();
+    public abstract Pose startPose();
     public abstract StateObject entryState();
     public abstract StateObject stateChain(StateObject entryState);
 }
