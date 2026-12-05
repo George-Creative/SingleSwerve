@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FTC Swerve 4輪同步 PIDF 全自動調參插件</title>
+<link rel="stylesheet" href="../_shared/ftc-theme.css" />
+<script src="../_shared/ftc-shell.js"></script>
+<style>
+  :root { --tool-accent: #a78bfa; }
+  button#btnEstop { font-size: 13.5px; padding: 7px 15px; }
+
+  .chart-wrap { height: 320px; }
+  .progress-wrap { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .progress-bar {
+    height: 8px; border-radius: 999px; background: var(--input-bg);
+    border: 1px solid var(--border); overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--purple), var(--accent), var(--green));
+    transition: width 0.25s;
+  }
+  .stage-text { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+
+  .pod-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  @media (max-width: 900px) {
+    .pod-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .pod-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 11px 13px;
+    box-shadow: var(--shadow-sm), var(--specular);
+    display: flex; flex-direction: column; gap: 4px;
+    border-top: 2px solid var(--pod-color, var(--accent));
+  }
+  .pod-top { display: flex; align-items: center; justify-content: space-between; }
+  .pod-name {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+    color: var(--pod-color, var(--accent));
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pod-deg {
+    font-size: 21px; font-weight: 700; letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums; color: var(--text);
+  }
+  .pod-meta {
+    font-size: 11.5px; color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .pid-live-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .pid-pill {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; text-align: center;
+  }
+  .pid-pill .lbl {
+    font-size: 11px; color: var(--muted); font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pid-pill .val {
+    font-size: 17px; font-weight: 700; color: var(--text); margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .decision-box {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 12.5px;
+    color: var(--text-dim); line-height: 1.55;
+  }
+  .decision-box strong { color: var(--accent); }
+
+  .criteria-list {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;
+  }
+  .crit-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 8px; border-radius: 6px; font-size: 11.5px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .crit-item.pass { border-color: rgba(34, 197, 94, 0.45); color: var(--green); }
+  .crit-item.fail { border-color: rgba(245, 158, 11, 0.35); color: var(--amber); }
+
+  .result-banner {
+    display: none; background: var(--green-dim); border: 1px solid rgba(34, 197, 94, 0.5);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .result-banner.show { display: block; }
+  .code-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 12.5px; color: #86efac; margin-top: 8px; overflow-x: auto;
+    white-space: pre;
+  }
+  .code-box code { background: transparent; color: inherit; padding: 0; }
+  tr.best-row { background: var(--green-dim); font-weight: 700; }
+  tr.perfect-row { background: rgba(34, 197, 94, 0.22); font-weight: 700; }
+
+  .log-box {
+    height: 175px; overflow-y: auto; background: var(--code-bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    font-family: Consolas, "JetBrains Mono", monospace; font-size: 12px;
+    color: #cbd5e1; white-space: pre-wrap;
+  }
+  .log-ok { color: #86efac; }
+  .log-warn { color: #fde68a; }
+  .log-err { color: #fca5a5; }
+  .log-info { color: #7dd3fc; }
+  .log-ai { color: #c4b5fd; }
+
+  .legend-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .legend-dot {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  /* Light Theme Refinements */
+  html[data-theme="light"] .progress-bar { background: #e2e8f0; border-color: rgba(15, 23, 42, 0.08); }
+  html[data-theme="light"] .result-banner { background: rgba(22, 163, 74, 0.08); border-color: rgba(22, 163, 74, 0.35); }
+  html[data-theme="light"] .code-box {
+    background: #f8fafc; border-color: rgba(15, 23, 42, 0.11); color: #15803d;
+  }
+  html[data-theme="light"] .log-box {
+    background: #f8fafc; border-color: rgba(15, 23, 42, 0.1); color: #334155;
+  }
+  html[data-theme="light"] .log-ok { color: #15803d; }
+  html[data-theme="light"] .log-warn { color: #b45309; }
+  html[data-theme="light"] .log-err { color: #b91c1c; }
+  html[data-theme="light"] .log-info { color: #0369a1; }
+  html[data-theme="light"] .log-ai { color: #6d28d9; }
+</style>
+</head>
+<body data-tool="swerve" data-root="../">
+
+<header class="tool-header">
+  <div class="brand">
+    <div class="brand-icon" style="background: var(--purple-dim); color: var(--purple); border-color: rgba(167,139,250,0.35);">SWV</div>
+    <h1>Swerve 4輪同步 PIDF 全自動調參插件</h1>
+    <span id="connBadge" class="badge"><span class="dot"></span>未連線</span>
+    <span id="opModeBadge" class="badge">OpMode: --</span>
+    <span id="voltBadge" class="badge">電壓: --</span>
+  </div>
+  <div class="conn-bar">
+    <div class="input-group" title="Control Hub IP 與 Panels WebSocket Port">
+      <input id="hostIp" value="192.168.43.1" style="width:120px" />
+      <span class="sep">:</span>
+      <input id="wsPort" value="8002" style="width:58px" />
+    </div>
+    <button id="btnConnect" onclick="toggleConnect()">連線 Panels</button>
+    <button id="btnSim" class="purple sm" onclick="toggleSimulation()">離線模擬預覽</button>
+    <button id="btnEstop" class="danger" onclick="emergencyStop()">■ 緊急停止 (ESC)</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- LEFT SIDEBAR -->
+  <div class="col">
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="step-num">1</span>一鍵全自動調參（免輸入參數）</h2>
+      </div>
+      <div class="decision-box" style="margin-bottom:12px;">
+        <strong>零輸入自適應調參流程：</strong><br/>
+        • 統一從 <code>P=0, I=0, D=0, F=0</code> 起步，<strong>4 顆 Pod (LF/RF/LB/RB) 同步調適</strong>。<br/>
+        • 階段 1：4 輪同步極慢速開迴路爬坡，自動找出靜摩擦 <code>kF</code>。<br/>
+        • 階段 2：<code>kP</code> 由 0 小幅度遞增，偵測響應與臨界超調。<br/>
+        • 階段 3：<code>kD</code> 由 0 小幅度遞增，抑制超調且防高頻抖動。<br/>
+        • 階段 4：程式自動診斷（拉高 / 降低 P、D、F、I 並自動縮步長與回退），重複迭代直到 4 輪同時達標並通過雙向複驗！
+      </div>
+
+      <div class="form-grid" style="margin-bottom:10px;">
+        <div class="field full">
+          <label>偵測到的 Swerve Tuner OpMode（自動選取）</label>
+          <select id="opModeSelect"></select>
+        </div>
+        <div class="field full">
+          <label>偵測到的 @Configurable 類別（自動選取）</label>
+          <select id="configClassSelect"></select>
+        </div>
+      </div>
+
+      <label class="check-row">
+        <input id="chkAutoOpMode" type="checkbox" checked /> 自動 Init / Start / Stop OpMode
+      </label>
+
+      <div class="actions" style="margin-top:12px;">
+        <button id="btnStart" class="green" style="flex:1; height:40px; font-size:14px;" onclick="startAutoTune()" disabled>
+          ▶ 一鍵全自動調參（4 輪同步從 0 起調）
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="step-num">2</span>即時 PIDF 與自動決策狀態</h2>
+      </div>
+      <div class="pid-live-grid">
+        <div class="pid-pill"><div class="lbl">kP</div><div id="liveP" class="val">0.000</div></div>
+        <div class="pid-pill"><div class="lbl">kI</div><div id="liveI" class="val">0.000</div></div>
+        <div class="pid-pill"><div class="lbl">kD</div><div id="liveD" class="val">0.0000</div></div>
+        <div class="pid-pill"><div class="lbl">kF</div><div id="liveF" class="val">0.000</div></div>
+      </div>
+      <div id="decisionText" class="decision-box" style="margin-top:10px;">
+        等待啟動：程式會於每輪測試後依據 4 輪最差值與平均值，自動判斷下一步微調方向。
+      </div>
+      <div style="margin-top:10px; font-size:11.5px; color:var(--muted); font-weight:600;">完美達標條件（全部 4 輪同時滿足）</div>
+      <div class="criteria-list">
+        <div id="critOs" class="crit-item"><span>最大超調 ≤ 2.0°</span><span>--</span></div>
+        <div id="critSs" class="crit-item"><span>最大靜差 ≤ 1.5°</span><span>--</span></div>
+        <div id="critStd" class="crit-item"><span>最大抖動 ≤ 0.8°</span><span>--</span></div>
+        <div id="critSettle" class="crit-item"><span>最慢收斂 ≤ 0.55s</span><span>--</span></div>
+        <div id="critRise" class="crit-item"><span>最慢 t90 ≤ 0.35s</span><span>--</span></div>
+        <div id="critOsc" class="crit-item"><span>震盪次數 ≤ 1</span><span>--</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="step-num">3</span>快速驗證控制（4 輪同步）</h2>
+      </div>
+      <div class="actions" style="margin-top:0; flex-wrap:wrap;">
+        <button class="secondary sm" onclick="manualStepTest(0)">4輪 → 0°</button>
+        <button class="secondary sm" onclick="manualStepTest(70)">4輪 → +70°</button>
+        <button class="secondary sm" onclick="manualStepTest(-70)">4輪 → -70°</button>
+        <button class="secondary sm" onclick="applyBestToPanels()">套用最佳參數</button>
+      </div>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">
+        提示：建議在「輪子落地實載」狀態下執行調參，並確認已完成步驟 1（Analog Min/Max）與步驟 2（Offset 校正）。
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT MAIN AREA -->
+  <div class="col">
+    <!-- 4 POD LIVE HUD -->
+    <div class="pod-grid">
+      <div class="pod-card" style="--pod-color: #22c55e;">
+        <div class="pod-top"><span class="pod-name">LF 左前</span><span id="podErr0" class="pod-meta">err --</span></div>
+        <div id="podDeg0" class="pod-deg">0.0°</div>
+        <div id="podStat0" class="pod-meta">OS -- | 靜差 --</div>
+      </div>
+      <div class="pod-card" style="--pod-color: #38bdf8;">
+        <div class="pod-top"><span class="pod-name">RF 右前</span><span id="podErr1" class="pod-meta">err --</span></div>
+        <div id="podDeg1" class="pod-deg">0.0°</div>
+        <div id="podStat1" class="pod-meta">OS -- | 靜差 --</div>
+      </div>
+      <div class="pod-card" style="--pod-color: #a78bfa;">
+        <div class="pod-top"><span class="pod-name">LB 左後</span><span id="podErr2" class="pod-meta">err --</span></div>
+        <div id="podDeg2" class="pod-deg">0.0°</div>
+        <div id="podStat2" class="pod-meta">OS -- | 靜差 --</div>
+      </div>
+      <div class="pod-card" style="--pod-color: #f472b6;">
+        <div class="pod-top"><span class="pod-name">RB 右後</span><span id="podErr3" class="pod-meta">err --</span></div>
+        <div id="podDeg3" class="pod-deg">0.0°</div>
+        <div id="podStat3" class="pod-meta">OS -- | 靜差 --</div>
+      </div>
+    </div>
+
+    <!-- REALTIME 4-POD WAVEFORM CHART -->
+    <div class="card">
+      <div class="card-head">
+        <h2>4 輪同步即時角度波形（近 12 秒）</h2>
+        <div class="legend-row">
+          <span><span class="legend-dot" style="background:#f59e0b"></span>Target</span>
+          <span><span class="legend-dot" style="background:#22c55e"></span>LF</span>
+          <span><span class="legend-dot" style="background:#38bdf8"></span>RF</span>
+          <span><span class="legend-dot" style="background:#a78bfa"></span>LB</span>
+          <span><span class="legend-dot" style="background:#f472b6"></span>RB</span>
+          <span id="hudHz" style="color:var(--text); font-weight:600; margin-left:6px;">0 Hz</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="swerveChart"></canvas>
+      </div>
+      <div class="progress-wrap">
+        <div class="stage-text" id="stageText">待機中：請先連上 Control Hub Wi-Fi 並按「連線 Panels」（或點「離線模擬預覽」試跑）</div>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- RESULT BANNER -->
+    <div id="resultBanner" class="result-banner">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <strong id="resultTitle" style="color:var(--green); font-size:14.5px;">✓ 4 輪同步自動調參完成！最佳 Swerve PIDF 參數：</strong>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="green sm" onclick="copyCode()">📋 複製 SwerveConstants 程式碼</button>
+          <button class="secondary sm" onclick="applyBestToPanels()">套用到 Panels</button>
+          <button class="secondary sm" onclick="exportCsv()">匯出 CSV</button>
+        </div>
+      </div>
+      <div id="bestSummary" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+      <div class="code-box"><code id="javaCode"></code></div>
+    </div>
+
+    <!-- TRIAL TABLE -->
+    <div class="card">
+      <div class="card-head">
+        <h2>自動調參迭代紀錄（4 輪最差值與平均表現）</h2>
+        <button class="secondary xs" onclick="clearResults()">清除紀錄</button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>階段</th>
+              <th>P</th>
+              <th>I</th>
+              <th>D</th>
+              <th>F</th>
+              <th>最慢 t90</th>
+              <th>最大超調</th>
+              <th>最慢收斂</th>
+              <th>最大靜差</th>
+              <th>最大抖動</th>
+              <th>決策 / 狀態</th>
+              <th>評分</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div class="card">
+      <div class="card-head">
+        <h2>自動調參決策日誌</h2>
+      </div>
+      <div id="logBox" class="log-box"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ===================== CONSTANTS & CRITERIA =====================
+const POD_LABELS = ["LF", "RF", "LB", "RB"];
+const POD_COLORS = ["#22c55e", "#38bdf8", "#a78bfa", "#f472b6"];
+
+// 完美達標門檻（全部 4 顆 Pod 同時滿足）
+const PERFECT = {
+  maxOvershootDeg: 2.0,
+  maxSsErrDeg: 1.5,
+  maxStdDeg: 0.8,
+  worstSettleSec: 0.55,
+  worstRise90Sec: 0.35,
+  maxOscCount: 1
+};
+
+const STEP_ANGLE_DEG = 70.0;   // 避開 Pedro CoaxialPod 90° 翻轉邊界
+const SETTLE_TOL_DEG = 2.5;    // 收斂判定容差 (±2.5°)
+
+// ===================== STATE =====================
+let ws = null;
+let connected = false;
+let simMode = false;
+let simTimer = null;
+
+// 4-pod realistic physical simulator (slightly distinct per-pod friction & inertia)
+let simPods = [];
+let simCtrl = {
+  running: false, podIndex: 4,
+  kP: 0, kI: 0, kD: 0, kF: 0,
+  targetDeg: 0, outputEnabled: true, openLoopTest: false, openLoopPower: 0
+};
+
+let configurablesMap = {};
+let activeParams = { kP: 0, kI: 0, kD: 0, kF: 0, targetDeg: 0 };
+let latestState = { targetDeg: 0, pods: [0, 0, 0, 0], ts: 0 };
+let chartPoints = []; // { tMs, target, pods: [lf, rf, lb, rb] }
+let packetTimestamps = [];
+
+let tuningRunning = false;
+let abortRequested = false;
+let sampleCollector = null;
+let sampleStartTime = 0;
+let trialResults = [];
+let bestResult = null;
+let stepToggleHigh = false;
+
+// ===================== MATH HELPERS =====================
+function normAxisErrDeg(deg) {
+  let e = ((((deg + 180) % 360) + 360) % 360) - 180;
+  if (e > 90) e -= 180;
+  if (e < -90) e += 180;
+  return e;
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function roundN(v, decimals) {
+  const f = Math.pow(10, decimals);
+  return Math.round(v * f) / f;
+}
+
+// ===================== UI & LOGGING =====================
+function log(msg, level = "") {
+  const box = document.getElementById("logBox");
+  const now = new Date().toTimeString().slice(0, 8);
+  const div = document.createElement("div");
+  if (level) div.className = "log-" + level;
+  div.textContent = `[${now}] ${msg}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setStage(text, pct = null) {
+  document.getElementById("stageText").textContent = text;
+  if (pct !== null) {
+    document.getElementById("progressFill").style.width = `${clamp(pct, 0, 100)}%`;
+  }
+}
+
+function setDecision(html) {
+  document.getElementById("decisionText").innerHTML = html;
+}
+
+function setConnBadge(text, cls) {
+  const el = document.getElementById("connBadge");
+  el.className = "badge " + (cls || "");
+  el.innerHTML = `<span class="dot"></span>${text}`;
+}
+
+function updateLivePidHud() {
+  document.getElementById("liveP").textContent = activeParams.kP.toFixed(3);
+  document.getElementById("liveI").textContent = activeParams.kI.toFixed(3);
+  document.getElementById("liveD").textContent = activeParams.kD.toFixed(4);
+  document.getElementById("liveF").textContent = activeParams.kF.toFixed(3);
+}
+
+function updateCriteriaHud(agg) {
+  if (!agg) return;
+  const setCrit = (id, label, valStr, pass) => {
+    const el = document.getElementById(id);
+    el.className = "crit-item " + (pass ? "pass" : "fail");
+    el.innerHTML = `<span>${label}</span><span>${valStr} ${pass ? "✓" : "✗"}</span>`;
+  };
+  setCrit("critOs",     "最大超調 ≤2.0°", `${agg.maxOvershoot.toFixed(1)}°`, agg.maxOvershoot <= PERFECT.maxOvershootDeg);
+  setCrit("critSs",     "最大靜差 ≤1.5°", `${agg.maxSsErr.toFixed(1)}°`,     agg.maxSsErr <= PERFECT.maxSsErrDeg);
+  setCrit("critStd",    "最大抖動 ≤0.8°", `${agg.maxStd.toFixed(2)}°`,       agg.maxStd <= PERFECT.maxStdDeg);
+  setCrit("critSettle", "最慢收斂 ≤0.55s", `${agg.worstSettle.toFixed(2)}s`, agg.worstSettle <= PERFECT.worstSettleSec);
+  setCrit("critRise",   "最慢 t90 ≤0.35s", `${agg.worstRise90 < 9 ? agg.worstRise90.toFixed(2) + "s" : "--"}`, agg.worstRise90 <= PERFECT.worstRise90Sec);
+  setCrit("critOsc",    "震盪次數 ≤1",     `${agg.maxOsc}`,                   agg.maxOsc <= PERFECT.maxOscCount);
+
+  for (let i = 0; i < 4; i++) {
+    const p = agg.perPod[i];
+    document.getElementById(`podStat${i}`).textContent =
+      `OS ${p.overshootDeg.toFixed(1)}° | 靜差 ${p.absSsErr.toFixed(1)}° | 抖動 ${p.ssStd.toFixed(2)}°`;
+  }
+}
+
+// ===================== WEBSOCKET / PANELS =====================
+function toggleConnect() {
+  if (simMode) stopSimulation();
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    ws.close();
+    return;
+  }
+  const ip = document.getElementById("hostIp").value.trim();
+  const port = document.getElementById("wsPort").value.trim();
+  const url = `ws://${ip}:${port}/`;
+  log(`正在連線到 ${url} ...`, "info");
+  setConnBadge("連線中...", "warn");
+
+  try {
+    ws = new WebSocket(url);
+  } catch (e) {
+    log("WebSocket 建立失敗：" + e.message, "err");
+    setConnBadge("連線失敗", "err");
+    return;
+  }
+
+  ws.onopen = () => {
+    connected = true;
+    setConnBadge("已連線 Panels", "ok");
+    document.getElementById("btnConnect").textContent = "中斷連線";
+    document.getElementById("btnStart").disabled = false;
+    log("已成功連線至 Panels WebSocket，自動偵測 SwervePIDTuner 中...", "ok");
+  };
+
+  ws.onclose = () => {
+    connected = false;
+    if (tuningRunning) abortRequested = true;
+    setConnBadge("已斷線", "err");
+    document.getElementById("btnConnect").textContent = "連線 Panels";
+    document.getElementById("btnStart").disabled = !simMode;
+    log("Panels WebSocket 已中斷連線。", "warn");
+  };
+
+  ws.onerror = () => {
+    log("WebSocket 發生錯誤（請確認已連上 Control Hub Wi-Fi 且 Panels 正在執行）。", "err");
+  };
+
+  ws.onmessage = (ev) => {
+    try {
+      handlePanelsMessage(JSON.parse(ev.data));
+    } catch {}
+  };
+}
+
+function sendWs(obj) {
+  if (simMode) {
+    handleSimSend(obj);
+    return;
+  }
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error("WebSocket 尚未連線");
+  }
+  ws.send(JSON.stringify(obj));
+}
+
+function handlePanelsMessage(m) {
+  if (!m || !m.pluginID) return;
+
+  if (m.pluginID === "com.bylazar.configurables" &&
+      (m.messageID === "initialConfigurables" || m.messageID === "configurables")) {
+    const data = m.data || {};
+    configurablesMap = {};
+    for (const [cls, items] of Object.entries(data)) {
+      if (!Array.isArray(items)) continue;
+      configurablesMap[cls] = {};
+      for (const it of items) {
+        configurablesMap[cls][it.fieldName] = { id: it.id, value: it.value, type: it.type };
+      }
+    }
+    populateConfigClasses();
+  } else if (m.pluginID === "com.bylazar.opmodecontrol") {
+    if (m.messageID === "opModesList") {
+      const list = Array.isArray(m.data) ? m.data : (m.data?.opModes || m.data?.list || []);
+      populateOpModes(list);
+    } else if (m.messageID === "activeOpMode") {
+      const name = m.data?.opMode?.name || "None";
+      const status = m.data?.status || "--";
+      const badge = document.getElementById("opModeBadge");
+      badge.textContent = `OpMode: ${name || "None"} (${status})`;
+      badge.className = "badge " + (status === "RUNNING" ? "ok" : (status === "INIT" ? "warn" : ""));
+    }
+  } else if (m.pluginID === "com.bylazar.battery") {
+    const v = typeof m.data === "number" ? m.data : (m.data?.voltage ?? m.data?.value);
+    if (typeof v === "number" && isFinite(v)) {
+      const vb = document.getElementById("voltBadge");
+      vb.textContent = `電壓: ${v.toFixed(2)} V`;
+      vb.className = "badge " + (v >= 12.2 ? "ok" : (v >= 11.5 ? "warn" : "err"));
+    }
+  } else if (m.pluginID === "com.bylazar.telemetry") {
+    const lines = Array.isArray(m.data) ? m.data : (m.data?.lines || []);
+    let tDeg = null;
+    const pods = [null, null, null, null];
+
+    for (const line of lines) {
+      const s = String(line);
+      const idx = s.indexOf(":");
+      if (idx < 0) continue;
+      const k = s.slice(0, idx).trim().toLowerCase();
+      const val = parseFloat(s.slice(idx + 1).trim());
+      if (!isFinite(val)) continue;
+      if (k === "targetdeg") tDeg = val;
+      else if (k === "lf_deg") pods[0] = val;
+      else if (k === "rf_deg") pods[1] = val;
+      else if (k === "lb_deg") pods[2] = val;
+      else if (k === "rb_deg") pods[3] = val;
+    }
+
+    if (pods.every(v => v !== null)) {
+      onTelemetrySample(tDeg ?? activeParams.targetDeg, pods);
+    }
+  }
+}
+
+function populateOpModes(list) {
+  const sel = document.getElementById("opModeSelect");
+  const prev = sel.value;
+  sel.innerHTML = "";
+  const names = [];
+  for (const item of list) {
+    const n = typeof item === "string" ? item : item?.name;
+    if (n && !n.startsWith("$Stop")) names.push(n);
+  }
+  names.sort();
+  for (const n of names) {
+    const opt = document.createElement("option");
+    opt.value = n;
+    opt.textContent = n;
+    sel.appendChild(opt);
+  }
+  if (prev && names.includes(prev)) {
+    sel.value = prev;
+  } else {
+    const preferred = names.find(n => /swerve.*pid/i.test(n)) || names[0];
+    if (preferred) sel.value = preferred;
+  }
+}
+
+function populateConfigClasses() {
+  const sel = document.getElementById("configClassSelect");
+  const prev = sel.value;
+  sel.innerHTML = "";
+  const classes = Object.keys(configurablesMap).sort();
+  for (const c of classes) {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c;
+    sel.appendChild(opt);
+  }
+  if (prev && classes.includes(prev)) {
+    sel.value = prev;
+  } else {
+    const preferred = classes.find(c => /SwervePIDTuner/i.test(c)) || classes.find(c => /swerve/i.test(c)) || classes[0];
+    if (preferred) sel.value = preferred;
+  }
+}
+
+function setFields(map) {
+  const cls = document.getElementById("configClassSelect").value;
+  const fields = configurablesMap[cls];
+  if (!fields) throw new Error(`找不到 @Configurable 類別：${cls}（請確認機器端已部署 SwervePIDTuner）`);
+
+  const payload = [];
+  for (const [fieldName, val] of Object.entries(map)) {
+    const info = fields[fieldName];
+    if (!info) throw new Error(`在 ${cls} 中找不到欄位「${fieldName}」`);
+    payload.push({ id: info.id, newValueString: String(val) });
+    if (fieldName === "kP") activeParams.kP = Number(val);
+    if (fieldName === "kI") activeParams.kI = Number(val);
+    if (fieldName === "kD") activeParams.kD = Number(val);
+    if (fieldName === "kF") activeParams.kF = Number(val);
+    if (fieldName === "targetDeg") activeParams.targetDeg = Number(val);
+  }
+  updateLivePidHud();
+  sendWs({
+    pluginID: "com.bylazar.configurables",
+    messageID: "updatedConfigurable",
+    data: payload
+  });
+}
+
+// ===================== 4-POD REALISTIC SIMULATION =====================
+function initSimPods() {
+  // 4 pods with slightly different static friction, damping, and inertia (just like real swerve pods)
+  simPods = [
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.022, gain: 610, damping: 14.5 },
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.019, gain: 635, damping: 14.0 },
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.025, gain: 590, damping: 15.0 },
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.021, gain: 615, damping: 14.2 }
+  ];
+}
+
+function toggleSimulation() {
+  if (simMode) {
+    stopSimulation();
+    return;
+  }
+  if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+  simMode = true;
+  initSimPods();
+  simCtrl = {
+    running: false, podIndex: 4,
+    kP: 0, kI: 0, kD: 0, kF: 0,
+    targetDeg: 0, outputEnabled: true, openLoopTest: false, openLoopPower: 0
+  };
+
+  setConnBadge("離線模擬模式", "warn");
+  document.getElementById("btnSim").textContent = "退出模擬";
+  document.getElementById("btnStart").disabled = false;
+  document.getElementById("voltBadge").textContent = "電壓: 12.65 V (模擬)";
+
+  configurablesMap = {
+    SwervePIDTuner: {
+      podIndex: { id: "sim-podIndex", value: "4", type: "INT" },
+      kP: { id: "sim-kP", value: "0", type: "DOUBLE" },
+      kI: { id: "sim-kI", value: "0", type: "DOUBLE" },
+      kD: { id: "sim-kD", value: "0", type: "DOUBLE" },
+      kF: { id: "sim-kF", value: "0", type: "DOUBLE" },
+      targetDeg: { id: "sim-targetDeg", value: "0", type: "DOUBLE" },
+      autoOscillate: { id: "sim-autoOsc", value: "false", type: "BOOLEAN" },
+      outputEnabled: { id: "sim-outEn", value: "true", type: "BOOLEAN" },
+      openLoopTest: { id: "sim-olTest", value: "false", type: "BOOLEAN" },
+      openLoopPower: { id: "sim-olPow", value: "0", type: "DOUBLE" }
+    }
+  };
+  populateOpModes(["3. Swerve Turn PIDF Tuner"]);
+  populateConfigClasses();
+  log("已進入 4 輪 Swerve 離線物理模擬（4 顆 Pod 具備各自靜摩擦 0.019~0.025、慣量與類比雜訊）。", "info");
+
+  simTimer = setInterval(() => {
+    const dt = 0.02; // 50 Hz
+    if (simCtrl.running) {
+      for (let i = 0; i < 4; i++) {
+        const p = simPods[i];
+        let cmd = 0;
+        if (!simCtrl.outputEnabled) {
+          cmd = 0;
+        } else if (simCtrl.openLoopTest) {
+          cmd = clamp(simCtrl.openLoopPower, -0.5, 0.5);
+        } else {
+          // Pedro CoaxialPod controller operates in radians!
+          const errRad = normAxisErrDeg(simCtrl.targetDeg - p.deg) * Math.PI / 180.0;
+          const dErrRad = (errRad - p.prevErr) / dt;
+          p.prevErr = errRad;
+          p.integral = clamp(p.integral + errRad * dt, -0.5, 0.5);
+          const ff = Math.abs(errRad) > 0.005 ? Math.sign(errRad) * simCtrl.kF : 0;
+          // Simulate analog noise amplified by kD
+          const dNoise = ((Math.random() - 0.5) * 0.018) / dt;
+          cmd = clamp(simCtrl.kP * errRad + simCtrl.kI * p.integral + simCtrl.kD * (dErrRad + dNoise) + ff, -1, 1);
+        }
+
+        // Static + viscous friction 2nd-order servo dynamics
+        let effectiveCmd = 0;
+        if (Math.abs(cmd) > p.breakaway) {
+          effectiveCmd = Math.sign(cmd) * (Math.abs(cmd) - p.breakaway);
+        } else if (Math.abs(p.vel) > 5) {
+          effectiveCmd = cmd;
+        }
+        const accel = effectiveCmd * p.gain * 14.0 - p.damping * p.vel;
+        p.vel += accel * dt;
+        if (Math.abs(cmd) <= p.breakaway && Math.abs(p.vel) < 4) p.vel = 0;
+        p.deg += p.vel * dt;
+      }
+
+      const noisyPods = simPods.map(p => p.deg + (Math.random() - 0.5) * 0.28);
+      onTelemetrySample(simCtrl.targetDeg, noisyPods);
+    }
+  }, 20);
+}
+
+function stopSimulation() {
+  simMode = false;
+  if (simTimer) { clearInterval(simTimer); simTimer = null; }
+  if (tuningRunning) abortRequested = true;
+  document.getElementById("btnSim").textContent = "離線模擬預覽";
+  setConnBadge("未連線", "");
+  document.getElementById("btnStart").disabled = !connected;
+}
+
+function handleSimSend(obj) {
+  if (obj.pluginID === "com.bylazar.opmodecontrol") {
+    if (obj.messageID === "initOpMode") {
+      document.getElementById("opModeBadge").textContent = `OpMode: ${obj.data} (INIT)`;
+      document.getElementById("opModeBadge").className = "badge warn";
+    } else if (obj.messageID === "startActiveOpMode") {
+      simCtrl.running = true;
+      simCtrl.openLoopTest = false;
+      simCtrl.openLoopPower = 0;
+      simCtrl.outputEnabled = true;
+      document.getElementById("opModeBadge").textContent = `OpMode: 3. Swerve Turn PIDF Tuner (RUNNING)`;
+      document.getElementById("opModeBadge").className = "badge ok";
+    } else if (obj.messageID === "stopActiveOpMode") {
+      simCtrl.running = false;
+      simCtrl.openLoopTest = false;
+      simCtrl.openLoopPower = 0;
+      document.getElementById("opModeBadge").textContent = `OpMode: None (STOPPED)`;
+      document.getElementById("opModeBadge").className = "badge";
+    }
+  } else if (obj.pluginID === "com.bylazar.configurables" && obj.messageID === "updatedConfigurable") {
+    for (const item of obj.data) {
+      const s = item.newValueString;
+      if (item.id === "sim-podIndex") simCtrl.podIndex = parseInt(s, 10);
+      if (item.id === "sim-kP") { simCtrl.kP = parseFloat(s); simPods.forEach(p => p.integral = 0); }
+      if (item.id === "sim-kI") { simCtrl.kI = parseFloat(s); simPods.forEach(p => p.integral = 0); }
+      if (item.id === "sim-kD") simCtrl.kD = parseFloat(s);
+      if (item.id === "sim-kF") simCtrl.kF = parseFloat(s);
+      if (item.id === "sim-targetDeg") simCtrl.targetDeg = parseFloat(s);
+      if (item.id === "sim-outEn") simCtrl.outputEnabled = (s === "true");
+      if (item.id === "sim-olTest") simCtrl.openLoopTest = (s === "true");
+      if (item.id === "sim-olPow") simCtrl.openLoopPower = parseFloat(s);
+    }
+  }
+}
+
+// ===================== TELEMETRY & 4-POD CHART =====================
+function onTelemetrySample(targetDeg, pods) {
+  const now = performance.now();
+  latestState = { targetDeg, pods: pods.slice(), ts: now };
+
+  for (let i = 0; i < 4; i++) {
+    const err = normAxisErrDeg(targetDeg - pods[i]);
+    document.getElementById(`podDeg${i}`).textContent = `${pods[i] >= 0 ? "+" : ""}${pods[i].toFixed(1)}°`;
+    document.getElementById(`podErr${i}`).textContent = `err ${err >= 0 ? "+" : ""}${err.toFixed(1)}°`;
+  }
+
+  packetTimestamps.push(now);
+  while (packetTimestamps.length && now - packetTimestamps[0] > 1000) packetTimestamps.shift();
+  document.getElementById("hudHz").textContent = `${packetTimestamps.length} Hz`;
+
+  chartPoints.push({ tMs: now, target: targetDeg, pods: pods.slice() });
+  while (chartPoints.length && now - chartPoints[0].tMs > 12000) chartPoints.shift();
+
+  if (sampleCollector) {
+    sampleCollector.push({ t: (now - sampleStartTime) / 1000.0, target: targetDeg, pods: pods.slice() });
+  }
+}
+
+function drawChart() {
+  const canvas = document.getElementById("swerveChart");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const w = rect.width, h = rect.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const padL = 44, padR = 14, padT = 14, padB = 22;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  const now = performance.now();
+  const winMs = 12000;
+
+  const minY = -95, maxY = 95;
+  const xOf = (tMs) => padL + ((tMs - (now - winMs)) / winMs) * plotW;
+  const yOf = (deg) => padT + plotH - ((clamp(deg, minY, maxY) - minY) / (maxY - minY)) * plotH;
+
+  // Grid lines
+  ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.08)" : "#1c2944";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = isLight ? "#64748b" : "#7a8fb0";
+  ctx.font = "11px Consolas, monospace";
+  ctx.textAlign = "right";
+  for (let deg = -90; deg <= 90; deg += 30) {
+    const y = yOf(deg);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    ctx.fillText(`${deg}°`, padL - 6, y + 4);
+  }
+
+  if (chartPoints.length > 1) {
+    // Tolerance band around target (±2.5°)
+    ctx.fillStyle = "rgba(245, 158, 11, 0.09)";
+    ctx.beginPath();
+    for (let i = 0; i < chartPoints.length; i++) {
+      const x = xOf(chartPoints[i].tMs), y = yOf(chartPoints[i].target + SETTLE_TOL_DEG);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let i = chartPoints.length - 1; i >= 0; i--) {
+      ctx.lineTo(xOf(chartPoints[i].tMs), yOf(chartPoints[i].target - SETTLE_TOL_DEG));
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Target dashed line
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    chartPoints.forEach((pt, idx) => {
+      const x = xOf(pt.tMs), y = yOf(pt.target);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4 Pod curves (display axis-nearest angle relative to target to avoid 180° visual jump)
+    for (let p = 0; p < 4; p++) {
+      ctx.strokeStyle = POD_COLORS[p];
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      chartPoints.forEach((pt, idx) => {
+        const displayDeg = pt.target - normAxisErrDeg(pt.target - pt.pods[p]);
+        const x = xOf(pt.tMs), y = yOf(displayDeg);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+  requestAnimationFrame(drawChart);
+}
+requestAnimationFrame(drawChart);
+
+// ===================== STEP RESPONSE ANALYSIS (4 PODS SIMULTANEOUSLY) =====================
+function sleep(ms) {
+  return new Promise((resolve, reject) => {
+    const start = performance.now();
+    const tick = () => {
+      if (abortRequested) { reject(new Error("ABORTED")); return; }
+      if (performance.now() - start >= ms) { resolve(); return; }
+      setTimeout(tick, 20);
+    };
+    tick();
+  });
+}
+
+async function collectSamples(durationSec) {
+  sampleCollector = [];
+  sampleStartTime = performance.now();
+  try {
+    await sleep(durationSec * 1000);
+    return sampleCollector.slice();
+  } finally {
+    sampleCollector = null;
+  }
+}
+
+function analyzePodStep(samples, podIdx, startDeg, targetDeg) {
+  const totalStep = normAxisErrDeg(targetDeg - startDeg);
+  const absStep = Math.abs(totalStep);
+  const sign = totalStep >= 0 ? 1 : -1;
+
+  let rise90 = null;
+  let maxOvershootDeg = 0;
+  let settleTime = 0;
+  let reached90 = false;
+  let oscCount = 0;
+  let prevSignErr = 0;
+
+  for (const s of samples) {
+    const err = normAxisErrDeg(targetDeg - s.pods[podIdx]);
+    const progress = absStep - sign * err;
+
+    if (!reached90 && absStep > 10 && progress >= 0.90 * absStep) {
+      rise90 = s.t;
+      reached90 = true;
+    }
+    const os = progress - absStep;
+    if (os > maxOvershootDeg) maxOvershootDeg = os;
+
+    if (Math.abs(err) > SETTLE_TOL_DEG) {
+      settleTime = s.t;
+    }
+
+    if (reached90 && Math.abs(err) > 1.2) {
+      const curSign = Math.sign(err);
+      if (prevSignErr !== 0 && curSign !== prevSignErr) {
+        oscCount++;
+      }
+      prevSignErr = curSign;
+    }
+  }
+
+  const endT = samples[samples.length - 1]?.t || 0;
+  const tail = samples.filter(s => s.t >= Math.max(0.5, endT - 0.45));
+  const errs = tail.map(s => normAxisErrDeg(targetDeg - s.pods[podIdx]));
+  const meanErr = errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length);
+  const variance = errs.reduce((a, e) => a + Math.pow(e - meanErr, 2), 0) / Math.max(1, errs.length);
+  const ssStd = Math.sqrt(variance);
+
+  // If pod never settled within window, reflect full duration
+  const lastErr = samples.length ? Math.abs(normAxisErrDeg(targetDeg - samples[samples.length - 1].pods[podIdx])) : 90;
+  if (lastErr > SETTLE_TOL_DEG) {
+    settleTime = Math.max(settleTime, endT);
+  }
+
+  return {
+    pod: POD_LABELS[podIdx],
+    rise90: rise90 ?? 9.99,
+    overshootDeg: maxOvershootDeg,
+    settleTime,
+    ssErr: meanErr,
+    absSsErr: Math.abs(meanErr),
+    ssStd,
+    oscCount,
+    finalErr: lastErr
+  };
+}
+
+function analyzeFourPods(samples, startPods, targetDeg) {
+  const perPod = [];
+  for (let i = 0; i < 4; i++) {
+    perPod.push(analyzePodStep(samples, i, startPods[i], targetDeg));
+  }
+
+  const worstRise90 = Math.max(...perPod.map(p => p.rise90));
+  const avgRise90   = perPod.reduce((s, p) => s + p.rise90, 0) / 4;
+  const maxOvershoot = Math.max(...perPod.map(p => p.overshootDeg));
+  const avgOvershoot = perPod.reduce((s, p) => s + p.overshootDeg, 0) / 4;
+  const worstSettle = Math.max(...perPod.map(p => p.settleTime));
+  const avgSettle   = perPod.reduce((s, p) => s + p.settleTime, 0) / 4;
+  const maxSsErr    = Math.max(...perPod.map(p => p.absSsErr));
+  const avgSsErr    = perPod.reduce((s, p) => s + p.absSsErr, 0) / 4;
+  const maxStd      = Math.max(...perPod.map(p => p.ssStd));
+  const maxOsc      = Math.max(...perPod.map(p => p.oscCount));
+  const maxFinalErr = Math.max(...perPod.map(p => p.finalErr));
+
+  const isPerfect =
+    maxOvershoot <= PERFECT.maxOvershootDeg &&
+    maxSsErr     <= PERFECT.maxSsErrDeg &&
+    maxStd       <= PERFECT.maxStdDeg &&
+    worstSettle  <= PERFECT.worstSettleSec &&
+    worstRise90  <= PERFECT.worstRise90Sec &&
+    maxOsc       <= PERFECT.maxOscCount;
+
+  // Lower score is better; heavily emphasizes worst pod so ALL 4 pods are crisp & synchronized
+  const osPen = maxOvershoot > PERFECT.maxOvershootDeg
+    ? 18 + (maxOvershoot - PERFECT.maxOvershootDeg) * 14
+    : maxOvershoot * 2.5;
+  const stdPen = maxStd > PERFECT.maxStdDeg
+    ? 15 + (maxStd - PERFECT.maxStdDeg) * 28
+    : maxStd * 4.0;
+  const ssPen = maxSsErr > PERFECT.maxSsErrDeg
+    ? 10 + (maxSsErr - PERFECT.maxSsErrDeg) * 8
+    : maxSsErr * 2.5;
+  const oscPen = maxOsc > PERFECT.maxOscCount ? (maxOsc - PERFECT.maxOscCount) * 16 : 0;
+  const unreachedPen = worstRise90 >= 9 ? 120 : 0;
+
+  const score =
+    worstSettle * 26.0 +
+    avgSettle * 10.0 +
+    Math.min(worstRise90, 2.0) * 18.0 +
+    avgOvershoot * 2.0 +
+    avgSsErr * 2.0 +
+    osPen + stdPen + ssPen + oscPen + unreachedPen;
+
+  return {
+    perPod,
+    worstRise90, avgRise90,
+    maxOvershoot, avgOvershoot,
+    worstSettle, avgSettle,
+    maxSsErr, avgSsErr,
+    maxStd, maxOsc, maxFinalErr,
+    isPerfect, score
+  };
+}
+
+// Execute a single clean 4-pod synchronized step test (always picks the farther endpoint 0° or +70° so step size is guaranteed large)
+async function runFourPodStep(p, i, d, f, durationSec = 1.35) {
+  setFields({ kP: p, kI: i, kD: d, kF: f, openLoopTest: false, openLoopPower: 0, outputEnabled: true, podIndex: 4 });
+  await sleep(60);
+
+  const startPods = latestState.pods.slice();
+  const avgDistTo0  = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(0.0 - deg)), 0) / 4;
+  const avgDistTo70 = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(STEP_ANGLE_DEG - deg)), 0) / 4;
+  const nextTarget = (avgDistTo70 >= avgDistTo0) ? STEP_ANGLE_DEG : 0.0;
+
+  setFields({ targetDeg: nextTarget });
+  const samples = await collectSamples(durationSec);
+  if (samples.length < 5) {
+    throw new Error("遙測數據中斷（收到筆數不足），已安全中止！");
+  }
+  const agg = analyzeFourPods(samples, startPods, nextTarget);
+  updateCriteriaHud(agg);
+  return agg;
+}
+
+// ===================== RESULTS TABLE =====================
+function addTrialRow(stage, p, i, d, f, agg, note) {
+  const item = {
+    idx: trialResults.length + 1,
+    stage, p, i, d, f,
+    ...agg,
+    note
+  };
+  trialResults.push(item);
+  renderResultsTable();
+  return item;
+}
+
+function renderResultsTable() {
+  const tbody = document.getElementById("resultsBody");
+  tbody.innerHTML = "";
+  for (const t of trialResults) {
+    const tr = document.createElement("tr");
+    if (bestResult && t === bestResult) {
+      tr.className = t.isPerfect ? "perfect-row" : "best-row";
+    }
+    tr.innerHTML = `
+      <td>${t.idx}</td>
+      <td>${t.stage}</td>
+      <td>${t.p.toFixed(3)}</td>
+      <td>${t.i.toFixed(3)}</td>
+      <td>${t.d.toFixed(4)}</td>
+      <td>${t.f.toFixed(3)}</td>
+      <td>${t.worstRise90 < 9 ? t.worstRise90.toFixed(2) + "s" : "--"}</td>
+      <td>${t.maxOvershoot.toFixed(1)}°</td>
+      <td>${t.worstSettle.toFixed(2)}s</td>
+      <td>${t.maxSsErr.toFixed(1)}°</td>
+      <td>${t.maxStd.toFixed(2)}°</td>
+      <td style="text-align:left; font-size:11.5px;">${t.note}</td>
+      <td>${t.score.toFixed(1)}${t.isPerfect ? " ★" : ""}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// ===================== SELF-JUDGING ADAPTIVE AUTO-TUNER ENGINE =====================
+async function startAutoTune() {
+  if (tuningRunning) return;
+  if (!connected && !simMode) {
+    FTCToast.show("請先連線 Panels 或開啟離線模擬預覽！", "warn");
+    return;
+  }
+
+  const opModeName = document.getElementById("opModeSelect").value;
+  const autoOpMode = document.getElementById("chkAutoOpMode").checked;
+
+  tuningRunning = true;
+  abortRequested = false;
+  bestResult = null;
+  trialResults = [];
+  stepToggleHigh = false;
+  renderResultsTable();
+  document.getElementById("resultBanner").classList.remove("show");
+  document.getElementById("btnStart").disabled = true;
+
+  try {
+    log("========== 開始 Swerve 4 輪同步全自動 PIDF 調參（從 0 起步） ==========", "info");
+    setStage("初始化：4 輪同步模式，PIDF 全部歸零 (0, 0, 0, 0)...", 4);
+
+    if (autoOpMode) {
+      sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "initOpMode", data: opModeName });
+      await sleep(1000);
+      sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "startActiveOpMode", data: "" });
+      await sleep(400);
+    }
+
+    // Strictly start everything from 0, ALL 4 pods synchronized (podIndex = 4)
+    setFields({
+      podIndex: 4,
+      autoOscillate: false,
+      outputEnabled: true,
+      openLoopTest: false,
+      openLoopPower: 0,
+      kP: 0, kI: 0, kD: 0, kF: 0,
+      targetDeg: 0
+    });
+    await sleep(300);
+
+    // ---- PHASE 0: Telemetry check ----
+    setStage("階段 0/4：檢查 4 輪遙測連線 (LF / RF / LB / RB)...", 8);
+    const sCheck = await collectSamples(0.6);
+    if (sCheck.length < 4) {
+      throw new Error("未收到 4 輪 Panels Telemetry（lf_deg / rf_deg / lb_deg / rb_deg），請確認已啟動 3. Swerve Turn PIDF Tuner！");
+    }
+    log(`4 輪遙測連線正常（收到 ${sCheck.length} 筆，約 ${Math.round(sCheck.length / 0.6)} Hz）。`, "ok");
+
+    // ---- PHASE 1: Open-loop gentle ramp from 0 to find static friction kF ----
+    setStage("階段 1/4：從 0 緩慢爬坡量測 4 輪靜摩擦前饋 kF...", 14);
+    setDecision("<strong>階段 1 — 靜摩擦辨識：</strong>從功率 0.000 起每次 +0.005 緩慢增加，偵測 4 顆 Pod 開始轉動的臨界點。");
+
+    const baseAngles = latestState.pods.slice();
+    const breakaway = [null, null, null, null];
+    setFields({ openLoopTest: true, openLoopPower: 0, outputEnabled: true, podIndex: 4 });
+    await sleep(150);
+
+    for (let pwr = 0.005; pwr <= 0.120; pwr = roundN(pwr + 0.005, 4)) {
+      setFields({ openLoopPower: pwr });
+      await sleep(260);
+      const cur = latestState.pods;
+      for (let i = 0; i < 4; i++) {
+        if (breakaway[i] === null) {
+          const moved = Math.abs(normAxisErrDeg(cur[i] - baseAngles[i]));
+          if (moved >= 2.2) {
+            breakaway[i] = pwr;
+            log(`  ${POD_LABELS[i]} 啟動靜摩擦約 ${pwr.toFixed(3)}（移動 ${moved.toFixed(1)}°）`, "info");
+          }
+        }
+      }
+      if (breakaway.every(v => v !== null)) break;
+    }
+
+    setFields({ openLoopPower: 0, openLoopTest: false });
+    await sleep(250);
+
+    const detectedBreaks = breakaway.filter(v => v !== null);
+    let curF = 0;
+    if (detectedBreaks.length > 0) {
+      // Conservative 70% of minimum breakaway so NO pod buzzes
+      const minBrk = Math.min(...detectedBreaks);
+      curF = roundN(clamp(minBrk * 0.70, 0.004, 0.035), 3);
+      log(`==> 4 輪靜摩擦 [${breakaway.map(v => v ? v.toFixed(3) : "--").join(", ")}]，起始前饋 kF = ${curF.toFixed(3)}`, "ok");
+    } else {
+      curF = 0.005;
+      log("爬坡至 0.120 未偵測到明顯移動，暫設保守起始 kF = 0.005 進入閉迴路測試。", "warn");
+    }
+
+    let curP = 0.0;
+    let curI = 0.0;
+    let curD = 0.0;
+
+    // Helper to update global best
+    const recordAndTrackBest = (stage, p, i, d, f, agg, note) => {
+      const row = addTrialRow(stage, p, i, d, f, agg, note);
+      if (!bestResult || row.score < bestResult.score) {
+        bestResult = row;
+        renderResultsTable();
+      }
+      return row;
+    };
+
+    // ---- PHASE 2: Gentle progressive kP ramp from 0 ----
+    setStage("階段 2/4：kP 由 0 小幅度遞增（4 輪同步階躍）...", 28);
+    let stepP = 0.04;
+    let pStagnate = 0;
+
+    // First align all 4 pods roughly to 0° once kP starts moving
+    for (let iter = 0; iter < 18; iter++) {
+      curP = roundN(curP + stepP, 3);
+      if (curP > 0.90) break;
+
+      const pct = 28 + Math.min(24, Math.round((iter / 14) * 24));
+      setStage(`階段 2/4：緩步拉高 kP=${curP.toFixed(3)}（4 輪同步測試）...`, pct);
+
+      const agg = await runFourPodStep(curP, curI, curD, curF, 1.35);
+
+      let note = "";
+      let stopPhase2 = false;
+
+      if (agg.maxOvershoot > 10.0 || agg.maxOsc >= 3 || agg.maxStd > 2.2) {
+        note = "超調/震盪過大 → 回退並轉入 D 阻尼";
+        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
+        log(`kP=${curP.toFixed(3)} 出現較大超調(${agg.maxOvershoot.toFixed(1)}°)/震盪(${agg.maxOsc})，小幅退回並進入階段 3 調 D。`, "warn");
+        curP = roundN(Math.max(0.04, curP - stepP * 0.5), 3);
+        stopPhase2 = true;
+      } else if (agg.maxOvershoot >= 3.2 || agg.maxOsc >= 2) {
+        note = "出現臨界超調 → 進入 D 阻尼抑制";
+        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
+        setDecision(`<strong>階段 2 完成：</strong>kP=${curP.toFixed(3)} 時 4 輪響應快速且開始出現輕微超調 (${agg.maxOvershoot.toFixed(1)}°)，轉入階段 3 從 0 緩慢加入 kD 抑制超調。`);
+        log(`kP=${curP.toFixed(3)} 達到臨界響應 (t90=${agg.worstRise90.toFixed(2)}s, OS=${agg.maxOvershoot.toFixed(1)}°)，進入階段 3。`, "ok");
+        stopPhase2 = true;
+      } else if (agg.isPerfect) {
+        note = "4輪已達完美門檻！";
+        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
+        log(`kP=${curP.toFixed(3)} 已提前達成完美指標！進入複驗與細調。`, "ok");
+        stopPhase2 = true;
+      } else if (agg.worstRise90 <= 0.30 && agg.worstSettle <= 0.50 && agg.maxFinalErr < 4.0) {
+        note = "響應已夠快 → 進入 D/細調";
+        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
+        log(`kP=${curP.toFixed(3)} 上升時間已夠快 (${agg.worstRise90.toFixed(2)}s)，停止盲目加大 P，進入階段 3。`, "ok");
+        stopPhase2 = true;
+      } else {
+        note = agg.worstRise90 >= 9
+          ? `推力不足(未達位) → 續加 P (+${stepP.toFixed(2)})`
+          : `偏慢無超調(t90=${agg.worstRise90.toFixed(2)}s) → 續加 P (+${stepP.toFixed(2)})`;
+        const row = recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
+        setDecision(`<strong>自動判斷：</strong>目前 kP=${curP.toFixed(3)}，最慢 t90=${agg.worstRise90 < 9 ? agg.worstRise90.toFixed(2) + "s" : "未到位"}、最大超調 ${agg.maxOvershoot.toFixed(1)}° → 持續小幅度拉高 kP (+${stepP.toFixed(2)})。`);
+        log(`kP=${curP.toFixed(3)} | t90=${agg.worstRise90 < 9 ? agg.worstRise90.toFixed(2) : "--"}s | OS=${agg.maxOvershoot.toFixed(1)}° | settle=${agg.worstSettle.toFixed(2)}s | ssErr=${agg.maxSsErr.toFixed(1)}° | score=${row.score.toFixed(1)}`);
+
+        if (bestResult && row.score > bestResult.score + 6 && curP >= 0.25) {
+          pStagnate++;
+          if (pStagnate >= 2) {
+            curP = bestResult.p;
+            stopPhase2 = true;
+          }
+        } else {
+          pStagnate = 0;
+        }
+      }
+
+      if (stopPhase2) break;
+    }
+
+    // ---- PHASE 3: Gentle progressive kD ramp from 0 ----
+    if (!bestResult || !bestResult.isPerfect) {
+      setStage("階段 3/4：kD 由 0 小幅度遞增抑制超調...", 55);
+      let stepD = 0.0015;
+      let dWorseStreak = 0;
+      let bestPhase3D = 0.0;
+      let bestPhase3Score = bestResult ? bestResult.score : Infinity;
+      curD = 0.0;
+
+      for (let iter = 0; iter < 14; iter++) {
+        curD = roundN(curD + stepD, 4);
+        if (curD > 0.025) break;
+
+        const pct = 55 + Math.min(20, Math.round((iter / 12) * 20));
+        setStage(`階段 3/4：緩步拉高 kD=${curD.toFixed(4)}（kP=${curP.toFixed(3)}）...`, pct);
+
+        const agg = await runFourPodStep(curP, curI, curD, curF, 1.35);
+
+        let note = "";
+        let stopPhase3 = false;
+
+        if (agg.maxStd > 1.35) {
+          note = `抖動升高(${agg.maxStd.toFixed(2)}°) → D過大，退回`;
+          recordAndTrackBest("3.漸增D", curP, curI, curD, curF, agg, note);
+          setDecision(`<strong>自動判斷：</strong>kD=${curD.toFixed(4)} 放大類比雜訊導致抖動 (${agg.maxStd.toFixed(2)}°)，自動退回至 kD=${bestPhase3D.toFixed(4)} 並進入精調。`);
+          log(`kD=${curD.toFixed(4)} 導致穩態抖動上升 (${agg.maxStd.toFixed(2)}°)，自動退回 kD=${bestPhase3D.toFixed(4)}。`, "warn");
+          curD = bestPhase3D;
+          stopPhase3 = true;
+        } else {
+          const improved = agg.score < bestPhase3Score - 0.3;
+          if (improved) {
+            bestPhase3Score = agg.score;
+            bestPhase3D = curD;
+            dWorseStreak = 0;
+            note = `阻尼改善(OS=${agg.maxOvershoot.toFixed(1)}°) → 續加 D`;
+          } else {
+            dWorseStreak++;
+            note = `改善停滯(${dWorseStreak}/2) → 準備回退精調`;
+          }
+          const row = recordAndTrackBest("3.漸增D", curP, curI, curD, curF, agg, note);
+          setDecision(`<strong>自動判斷：</strong>kD=${curD.toFixed(4)} → 最大超調 ${agg.maxOvershoot.toFixed(1)}°、最大抖動 ${agg.maxStd.toFixed(2)}°、收斂 ${agg.worstSettle.toFixed(2)}s。`);
+          log(`kD=${curD.toFixed(4)} | OS=${agg.maxOvershoot.toFixed(1)}° | settle=${agg.worstSettle.toFixed(2)}s | std=${agg.maxStd.toFixed(2)}° | score=${row.score.toFixed(1)}`);
+
+          if (agg.isPerfect || (agg.maxOvershoot <= 1.2 && agg.maxOsc === 0 && !improved)) {
+            curD = bestPhase3D;
+            stopPhase3 = true;
+          } else if (dWorseStreak >= 2) {
+            curD = bestPhase3D;
+            stopPhase3 = true;
+          }
+        }
+        if (stopPhase3) break;
+      }
+    }
+
+    // ---- PHASE 4: Autonomous Closed-Loop Self-Judging Refinement (raise/lower P, D, F, I until Perfect!) ----
+    if (bestResult) {
+      curP = bestResult.p;
+      curI = bestResult.i;
+      curD = bestResult.d;
+      curF = bestResult.f;
+    }
+
+    const steps = { p: 0.03, d: 0.0012, f: 0.003, i: 0.005 };
+    const minSteps = { p: 0.01, d: 0.0003, f: 0.001, i: 0.002 };
+    const triedKeys = new Set(trialResults.map(t => `${t.p.toFixed(3)}_${t.i.toFixed(3)}_${t.d.toFixed(4)}_${t.f.toFixed(3)}`));
+
+    let noImproveRounds = 0;
+    let verifiedPerfect = false;
+
+    for (let round = 1; round <= 18; round++) {
+      const pct = 76 + Math.min(20, Math.round((round / 16) * 20));
+
+      // If current best already meets ALL perfect criteria, run double-direction verification!
+      if (bestResult && bestResult.isPerfect) {
+        setStage(`階段 4/4：已達完美指標，執行 4 輪雙向複驗...`, 96);
+        setDecision(`<strong>完美驗證中：</strong>對最佳參數 (P=${bestResult.p.toFixed(3)}, I=${bestResult.i.toFixed(3)}, D=${bestResult.d.toFixed(4)}, F=${bestResult.f.toFixed(3)}) 進行正反雙向複驗，確認穩定無誤。`);
+        const v1 = await runFourPodStep(bestResult.p, bestResult.i, bestResult.d, bestResult.f, 1.35);
+        const v2 = await runFourPodStep(bestResult.p, bestResult.i, bestResult.d, bestResult.f, 1.35);
+        const worstVerify = v1.score >= v2.score ? v1 : v2;
+        addTrialRow("4.雙向複驗", bestResult.p, bestResult.i, bestResult.d, bestResult.f, worstVerify,
+          worstVerify.isPerfect ? "雙向複驗完美通過 ★" : "複驗發現邊緣偏差，繼續微調");
+        if (worstVerify.isPerfect) {
+          verifiedPerfect = true;
+          log(`★ 4 輪雙向複驗完美通過！(OS=${worstVerify.maxOvershoot.toFixed(1)}°, settle=${worstVerify.worstSettle.toFixed(2)}s, ssErr=${worstVerify.maxSsErr.toFixed(1)}°, std=${worstVerify.maxStd.toFixed(2)}°)`, "ok");
+          break;
+        } else {
+          // Update bestResult metrics with realistic verification result and keep refining
+          bestResult = { ...bestResult, ...worstVerify };
+          log(`複驗未完全達標 (OS=${worstVerify.maxOvershoot.toFixed(1)}°, ssErr=${worstVerify.maxSsErr.toFixed(1)}°, std=${worstVerify.maxStd.toFixed(2)}°)，繼續自動微調...`, "warn");
+        }
+      }
+
+      // Diagnose the biggest flaw of current best across all 4 pods & decide raise/lower automatically
+      const b = bestResult;
+      let nextP = b.p, nextI = b.i, nextD = b.d, nextF = b.f;
+      let paramAdjusted = "";
+      let reason = "";
+
+      if (b.maxStd > PERFECT.maxStdDeg) {
+        if (b.d >= minSteps.d) {
+          nextD = roundN(Math.max(0, b.d - steps.d), 4);
+          paramAdjusted = "d";
+          reason = `抖動偏高(${b.maxStd.toFixed(2)}°) → 小幅降低 kD (-${steps.d.toFixed(4)})`;
+        } else if (b.f >= minSteps.f) {
+          nextF = roundN(Math.max(0, b.f - steps.f), 3);
+          paramAdjusted = "f";
+          reason = `穩態抖動(${b.maxStd.toFixed(2)}°) → 小幅降低 kF (-${steps.f.toFixed(3)})`;
+        } else {
+          nextP = roundN(Math.max(0.02, b.p - steps.p), 3);
+          paramAdjusted = "p";
+          reason = `抖動偏高(${b.maxStd.toFixed(2)}°) → 小幅降低 kP (-${steps.p.toFixed(3)})`;
+        }
+      } else if (b.maxOvershoot > PERFECT.maxOvershootDeg || b.maxOsc > PERFECT.maxOscCount) {
+        if (b.maxStd < 0.65 && b.d + steps.d <= 0.025 && !triedKeys.has(`${b.p.toFixed(3)}_${b.i.toFixed(3)}_${roundN(b.d + steps.d, 4).toFixed(4)}_${b.f.toFixed(3)}`)) {
+          nextD = roundN(b.d + steps.d, 4);
+          paramAdjusted = "d";
+          reason = `超調(${b.maxOvershoot.toFixed(1)}°)/震盪(${b.maxOsc}) → 小幅拉高 kD (+${steps.d.toFixed(4)})`;
+        } else {
+          nextP = roundN(Math.max(0.02, b.p - steps.p), 3);
+          paramAdjusted = "p";
+          reason = `超調(${b.maxOvershoot.toFixed(1)}°) → 小幅降低 kP (-${steps.p.toFixed(3)})`;
+        }
+      } else if (b.worstRise90 > PERFECT.worstRise90Sec || b.worstSettle > PERFECT.worstSettleSec) {
+        if (b.maxOvershoot < 1.6 && b.p + steps.p <= 0.90 && !triedKeys.has(`${roundN(b.p + steps.p, 3).toFixed(3)}_${b.i.toFixed(3)}_${b.d.toFixed(4)}_${b.f.toFixed(3)}`)) {
+          nextP = roundN(b.p + steps.p, 3);
+          paramAdjusted = "p";
+          reason = `響應偏慢(t90=${b.worstRise90.toFixed(2)}s, 收斂=${b.worstSettle.toFixed(2)}s) → 小幅拉高 kP (+${steps.p.toFixed(3)})`;
+        } else if (b.d >= minSteps.d) {
+          nextD = roundN(Math.max(0, b.d - steps.d), 4);
+          paramAdjusted = "d";
+          reason = `過阻尼偏慢 → 小幅降低 kD (-${steps.d.toFixed(4)})`;
+        } else {
+          nextF = roundN(Math.min(0.045, b.f + steps.f), 3);
+          paramAdjusted = "f";
+          reason = `末段推力不足 → 小幅拉高 kF (+${steps.f.toFixed(3)})`;
+        }
+      } else if (b.maxSsErr > PERFECT.maxSsErrDeg) {
+        const candF = roundN(Math.min(0.045, b.f + steps.f), 3);
+        const keyF = `${b.p.toFixed(3)}_${b.i.toFixed(3)}_${b.d.toFixed(4)}_${candF.toFixed(3)}`;
+        if (candF > b.f && !triedKeys.has(keyF)) {
+          nextF = candF;
+          paramAdjusted = "f";
+          reason = `靜差偏大(${b.maxSsErr.toFixed(1)}°) → 小幅拉高 kF (+${steps.f.toFixed(3)})`;
+        } else {
+          nextI = roundN(Math.min(0.05, b.i + steps.i), 3);
+          paramAdjusted = "i";
+          reason = `靜差未消(${b.maxSsErr.toFixed(1)}°) → 嘗試微小 kI (+${steps.i.toFixed(3)})`;
+        }
+      } else {
+        break;
+      }
+
+      const candKey = `${nextP.toFixed(3)}_${nextI.toFixed(3)}_${nextD.toFixed(4)}_${nextF.toFixed(3)}`;
+      if (triedKeys.has(candKey)) {
+        // Shrink step size and retry next round
+        steps[paramAdjusted] = Math.max(minSteps[paramAdjusted], roundN(steps[paramAdjusted] * 0.5, 4));
+        noImproveRounds++;
+        if (noImproveRounds >= 4) {
+          log("所有微調方向皆已收斂至最小步長，鎖定全域最佳解。", "info");
+          break;
+        }
+        continue;
+      }
+      triedKeys.add(candKey);
+
+      setStage(`階段 4/4（精調第 ${round} 輪）：${reason}`, pct);
+      setDecision(`<strong>自動診斷（第 ${round} 輪）：</strong>${reason}`);
+
+      const agg = await runFourPodStep(nextP, nextI, nextD, nextF, 1.35);
+      const improved = agg.score < bestResult.score - 0.15;
+
+      const row = addTrialRow(`4.精調#${round}`, nextP, nextI, nextD, nextF, agg,
+        improved ? `${reason} → 採用 ✓` : `${reason} → 回退並縮步長`);
+
+      if (improved) {
+        bestResult = row;
+        noImproveRounds = 0;
+        renderResultsTable();
+        log(`[採用] ${reason} -> score ${row.score.toFixed(1)} (t90=${agg.worstRise90.toFixed(2)}s, OS=${agg.maxOvershoot.toFixed(1)}°, settle=${agg.worstSettle.toFixed(2)}s, ssErr=${agg.maxSsErr.toFixed(1)}°, std=${agg.maxStd.toFixed(2)}°)`, "ok");
+      } else {
+        // Rollback automatically & halve step size for finer precision
+        steps[paramAdjusted] = Math.max(minSteps[paramAdjusted], roundN(steps[paramAdjusted] * 0.5, 4));
+        noImproveRounds++;
+        log(`[回退] ${reason} -> score ${row.score.toFixed(1)} 未優於最佳 ${bestResult.score.toFixed(1)}，縮小 ${paramAdjusted.toUpperCase()} 步長至 ${steps[paramAdjusted]}`, "ai");
+        if (noImproveRounds >= 5) {
+          log("連續 5 輪微調無更佳解，已達此硬體最佳收斂點。", "info");
+          break;
+        }
+      }
+    }
+
+    // ---- FINALIZE & OUTPUT ----
+    if (!bestResult) throw new Error("未能取得有效測試數據。");
+
+    // Return all 4 pods smoothly to 0° with best parameters
+    setFields({ kP: bestResult.p, kI: bestResult.i, kD: bestResult.d, kF: bestResult.f, targetDeg: 0 });
+    updateCriteriaHud(bestResult);
+    renderResultsTable();
+
+    const javaSnippet =
+      `c.turnController.set(Controller.pid(${bestResult.p.toFixed(3)}, ${bestResult.i.toFixed(3)}, ${bestResult.d.toFixed(4)})\n` +
+      `        .plus(Controller.proportionalFeedforward(${bestResult.f.toFixed(3)})));`;
+
+    document.getElementById("javaCode").textContent = javaSnippet;
+    document.getElementById("resultTitle").textContent = verifiedPerfect
+      ? "★ 4 輪同步自動調參完美達標！最佳 Swerve PIDF 參數："
+      : "✓ 4 輪同步自動調參收斂完成！最佳 Swerve PIDF 參數：";
+    document.getElementById("bestSummary").textContent =
+      `4 輪最差指標：上升 t90=${bestResult.worstRise90.toFixed(2)}s ｜ 超調 ${bestResult.maxOvershoot.toFixed(1)}° ｜ 收斂 ${bestResult.worstSettle.toFixed(2)}s ｜ 靜差 ${bestResult.maxSsErr.toFixed(1)}° ｜ 抖動 ${bestResult.maxStd.toFixed(2)}° ｜ 總評分 ${bestResult.score.toFixed(1)}`;
+    document.getElementById("resultBanner").classList.add("show");
+
+    setStage(
+      `調參完成！最佳參數：kP=${bestResult.p.toFixed(3)}, kI=${bestResult.i.toFixed(3)}, kD=${bestResult.d.toFixed(4)}, kF=${bestResult.f.toFixed(3)}`,
+      100
+    );
+    setDecision(
+      `<strong>調參完成：</strong>已將 4 顆 Pod 的最佳參數套用至 Panels，請點上方「複製 SwerveConstants 程式碼」貼回 <code>SwerveConstants.java</code> 四顆 Pod 設定中。`
+    );
+    log(`========== 完成！P=${bestResult.p.toFixed(3)}, I=${bestResult.i.toFixed(3)}, D=${bestResult.d.toFixed(4)}, F=${bestResult.f.toFixed(3)} ==========`, "ok");
+
+    if (window.FTCToast) {
+      FTCToast.show(verifiedPerfect ? "4 輪同步調參完美達標！" : "4 輪同步調參完成！", "ok");
+    }
+
+  } catch (err) {
+    if (err.message === "ABORTED") {
+      setStage("已由使用者緊急停止。", 0);
+      log("自動調參已緊急中止。", "warn");
+    } else {
+      setStage("調參中斷：" + err.message, 0);
+      log("錯誤：" + err.message, "err");
+    }
+  } finally {
+    try {
+      setFields({ openLoopTest: false, openLoopPower: 0 });
+      if (bestResult) {
+        setFields({ kP: bestResult.p, kI: bestResult.i, kD: bestResult.d, kF: bestResult.f, targetDeg: 0 });
+      }
+    } catch {}
+    if (autoOpMode && abortRequested) {
+      try { sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "stopActiveOpMode", data: "" }); } catch {}
+    }
+    tuningRunning = false;
+    document.getElementById("btnStart").disabled = !(connected || simMode);
+  }
+}
+
+// ===================== MANUAL / SAFETY CONTROLS =====================
+function emergencyStop() {
+  abortRequested = true;
+  try { setFields({ openLoopTest: false, openLoopPower: 0, outputEnabled: false }); } catch {}
+  try { sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "stopActiveOpMode", data: "" }); } catch {}
+  log("!!! 已送出緊急停止指令（停止 4 輪輸出 + Stop OpMode）!!!", "err");
+}
+
+function manualStepTest(deg) {
+  if (!connected && !simMode) { FTCToast.show("請先連線 Panels 或開啟離線模擬預覽", "warn"); return; }
+  if (tuningRunning) { FTCToast.show("自動調參執行中，請稍候或按 ESC 中止", "warn"); return; }
+  try {
+    setFields({ podIndex: 4, openLoopTest: false, outputEnabled: true, targetDeg: deg });
+    log(`4 輪同步指向 ${deg}°`, "info");
+  } catch (e) {
+    FTCToast.show(e.message, "err");
+  }
+}
+
+function applyBestToPanels() {
+  if (!bestResult) { FTCToast.show("尚無最佳參數紀錄", "warn"); return; }
+  try {
+    setFields({ podIndex: 4, kP: bestResult.p, kI: bestResult.i, kD: bestResult.d, kF: bestResult.f });
+    FTCToast.show("已將最佳 PIDF 套用到 Panels", "ok");
+    log("已將最佳 4 輪 PIDF 套用到 Panels。", "ok");
+  } catch (e) {
+    FTCToast.show(e.message, "err");
+  }
+}
+
+function copyCode() {
+  const txt = document.getElementById("javaCode").textContent;
+  if (!txt) return;
+  FTCClipboard.copy(txt, "已複製 SwerveConstants Java 程式碼！");
+}
+
+function clearResults() {
+  trialResults = [];
+  bestResult = null;
+  renderResultsTable();
+  document.getElementById("resultBanner").classList.remove("show");
+}
+
+function exportCsv() {
+  if (!trialResults.length) return;
+  const header = "Idx,Stage,kP,kI,kD,kF,WorstRise90_s,MaxOvershoot_deg,WorstSettle_s,MaxSsErr_deg,MaxStd_deg,MaxOsc,Perfect,Score,Note";
+  const rows = trialResults.map(t =>
+    [t.idx, t.stage, t.p.toFixed(3), t.i.toFixed(3), t.d.toFixed(4), t.f.toFixed(3),
+     t.worstRise90.toFixed(3), t.maxOvershoot.toFixed(2), t.worstSettle.toFixed(3),
+     t.maxSsErr.toFixed(2), t.maxStd.toFixed(3), t.maxOsc, t.isPerfect, t.score.toFixed(2),
+     `"${t.note.replace(/"/g, '""')}"`].join(",")
+  );
+  const blob = new Blob(["\uFEFF" + [header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `swerve_pidf_autotune_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+  a.click();
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") emergencyStop();
+});
+</script>
+</body>
+</html>

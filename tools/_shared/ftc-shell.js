@@ -7,15 +7,17 @@
   const FX_KEY = "ftc_suite_fx_v1";
 
   const TOOLS = [
-    { id: "home",      label: "總覽",     path: "index.html" },
-    { id: "pidf",      label: "PIDF 調參", path: "pidf-autotuner/index.html" },
-    { id: "shooter",   label: "射球查表",  path: "shooter-lookup-tuner/index.html" },
-    { id: "telemetry", label: "遙測錄製",  path: "telemetry-recorder/index.html" }
+    { id: "home",      label: "總覽",       path: "index.html" },
+    { id: "pidf",      label: "飛輪 PIDF",   path: "pidf-autotuner/index.html" },
+    { id: "swerve",    label: "Swerve PIDF", path: "swerve-pidf-autotuner/index.html" },
+    { id: "shooter",   label: "射球查表",    path: "shooter-lookup-tuner/index.html" },
+    { id: "telemetry", label: "遙測錄製",    path: "telemetry-recorder/index.html" }
   ];
 
   const TOOL_COLORS = {
     home:      { hex: "#38bdf8", rgb: "56, 189, 248",  lightRgb: "2, 132, 199" },
     pidf:      { hex: "#22c55e", rgb: "34, 197, 94",   lightRgb: "22, 163, 74" },
+    swerve:    { hex: "#a78bfa", rgb: "167, 139, 250", lightRgb: "124, 58, 237" },
     shooter:   { hex: "#f59e0b", rgb: "245, 158, 11",  lightRgb: "217, 119, 6" },
     telemetry: { hex: "#38bdf8", rgb: "56, 189, 248",  lightRgb: "2, 132, 199" }
   };
