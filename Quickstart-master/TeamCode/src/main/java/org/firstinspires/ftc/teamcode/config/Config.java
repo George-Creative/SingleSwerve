@@ -53,7 +53,7 @@ public class Config {
             .DIRECTION(-1.0)
             .GEAR_RATIO(10.0 / 11.0)
             .SERVO_RANGE_DEG(350.0)
-            .TURRET_CENTER(0.9)
+            .TURRET_CENTER(0.87)
             .MIN_AIM_DISTANCE(1.0)
             .TURRET_OFFSET_X(-1.5)
             .TURRET_OFFSET_Y(0.0);

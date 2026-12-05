@@ -31,10 +31,10 @@ public class ManualControl extends OpObject {
         Drivetrain.getInstance().getFollower().update();
         switch(OpModeStorage.team){
             case Blue:
-                headingOffset = Drivetrain.getInstance().getFollower().pose().heading() - Math.toRadians(0);
+                headingOffset = Drivetrain.getInstance().getFollower().pose().heading() - Math.toRadians(180);
                 break;
             case Red:
-                headingOffset = Drivetrain.getInstance().getFollower().pose().heading() - Math.toRadians(180);
+                headingOffset = Drivetrain.getInstance().getFollower().pose().heading() - Math.toRadians(0);
                 break;
         }
 

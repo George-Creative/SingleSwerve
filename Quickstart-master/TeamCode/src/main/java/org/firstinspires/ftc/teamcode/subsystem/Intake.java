@@ -76,7 +76,7 @@ public class Intake extends OpBehavior {
                 intakeCtrlP = 0.5;
                 break;
         }
-        if(Config.isIntakeEnable){
+        if(!Config.isIntakeEnable){
             intakeP = 0;
             intakeCtrlP = 0;
         }
