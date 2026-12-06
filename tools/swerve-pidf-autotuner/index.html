@@ -3,68 +3,98 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>FTC Swerve 4輪同步 PIDF 全自動調參插件</title>
+<title>FTC Swerve 4輪獨立 PIDF 全自動調參插件</title>
 <link rel="stylesheet" href="../_shared/ftc-theme.css" />
 <script src="../_shared/ftc-shell.js"></script>
 <style>
   :root { --tool-accent: #a78bfa; }
   button#btnEstop { font-size: 13.5px; padding: 7px 15px; }
 
-  .chart-wrap { height: 320px; }
+  .chart-wrap { height: 300px; }
   .progress-wrap { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .progress-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
   .progress-bar {
-    height: 8px; border-radius: 999px; background: var(--input-bg);
+    height: 9px; border-radius: 999px; background: var(--input-bg);
     border: 1px solid var(--border); overflow: hidden;
   }
   .progress-fill {
     height: 100%; width: 0%;
     background: linear-gradient(90deg, var(--purple), var(--accent), var(--green));
-    transition: width 0.25s;
+    transition: width 0.2s;
   }
   .stage-text { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+  .eta-text {
+    font-size: 12px; color: var(--muted); font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 
   .pod-grid {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 980px) {
     .pod-grid { grid-template-columns: repeat(2, 1fr); }
   }
   .pod-card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 11px 13px;
+    border-radius: var(--radius); padding: 11px 12px;
     box-shadow: var(--shadow-sm), var(--specular);
     display: flex; flex-direction: column; gap: 4px;
-    border-top: 2px solid var(--pod-color, var(--accent));
+    border-top: 2.5px solid var(--pod-color, var(--accent));
   }
-  .pod-top { display: flex; align-items: center; justify-content: space-between; }
+  .pod-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .pod-name {
     font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
     color: var(--pod-color, var(--accent));
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
+  .pod-phase-pill {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--muted); font-weight: 600;
+  }
   .pod-deg {
-    font-size: 21px; font-weight: 700; letter-spacing: -0.02em;
+    font-size: 20px; font-weight: 700; letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums; color: var(--text);
+    display: flex; align-items: baseline; justify-content: space-between;
+  }
+  .pod-pidf {
+    font-size: 11px; color: var(--text-dim); padding: 4px 6px;
+    border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    line-height: 1.4;
   }
   .pod-meta {
-    font-size: 11.5px; color: var(--muted);
+    font-size: 11px; color: var(--muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
-  .pid-live-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  .preset-row {
+    display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;
   }
-  .pid-pill {
-    background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: 8px; padding: 8px 10px; text-align: center;
-  }
-  .pid-pill .lbl {
-    font-size: 11px; color: var(--muted); font-weight: 600;
+  .preset-btn {
+    padding: 3px 9px; font-size: 11.5px; border-radius: 6px;
+    background: var(--panel-2); color: var(--text-dim); border: 1px solid var(--border);
+    cursor: pointer; font-weight: 600;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  .pid-pill .val {
-    font-size: 17px; font-weight: 700; color: var(--text); margin-top: 2px;
-    font-variant-numeric: tabular-nums;
+  .preset-btn:hover { border-color: var(--purple); color: var(--purple); }
+  .preset-btn.active {
+    background: var(--purple-dim); color: var(--purple);
+    border-color: rgba(167, 139, 250, 0.5);
+  }
+
+  .stat-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .stat-mini {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 9px; text-align: center;
+  }
+  .stat-mini .k { font-size: 10.5px; color: var(--muted); }
+  .stat-mini .v {
+    font-size: 14px; font-weight: 700; color: var(--accent); margin-top: 2px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
@@ -92,16 +122,37 @@
     border-radius: var(--radius); padding: 14px 16px;
   }
   .result-banner.show { display: block; }
+  .champ-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px;
+  }
+  @media (max-width: 720px) { .champ-grid { grid-template-columns: 1fr; } }
+  .champ-item {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; line-height: 1.45;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    border-left: 3px solid var(--pod-color, var(--green));
+  }
   .code-box {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
     padding: 10px 12px; font-family: Consolas, "JetBrains Mono", monospace;
-    font-size: 12.5px; color: #86efac; margin-top: 8px; overflow-x: auto;
-    white-space: pre;
+    font-size: 12px; color: #86efac; margin-top: 10px; overflow-x: auto;
+    white-space: pre; line-height: 1.5;
   }
   .code-box code { background: transparent; color: inherit; padding: 0; }
   tr.best-row { background: var(--green-dim); font-weight: 700; }
   tr.perfect-row { background: rgba(34, 197, 94, 0.22); font-weight: 700; }
+
+  .tab-bar { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 3px 9px; font-size: 11.5px; border-radius: 6px;
+    background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+    cursor: pointer; font-weight: 600;
+  }
+  .tab-btn.active {
+    background: var(--purple-dim); color: var(--purple);
+    border-color: rgba(167, 139, 250, 0.45);
+  }
+  .tab-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
 
   .log-box {
     height: 175px; overflow-y: auto; background: var(--code-bg);
@@ -124,7 +175,6 @@
     vertical-align: middle;
   }
 
-  /* Light Theme Refinements */
   html[data-theme="light"] .progress-bar { background: #e2e8f0; border-color: rgba(15, 23, 42, 0.08); }
   html[data-theme="light"] .result-banner { background: rgba(22, 163, 74, 0.08); border-color: rgba(22, 163, 74, 0.35); }
   html[data-theme="light"] .code-box {
@@ -145,7 +195,7 @@
 <header class="tool-header">
   <div class="brand">
     <div class="brand-icon" style="background: var(--purple-dim); color: var(--purple); border-color: rgba(167,139,250,0.35);">SWV</div>
-    <h1>Swerve 4輪同步 PIDF 全自動調參插件</h1>
+    <h1>Swerve 4輪獨立 PIDF 全自動調參插件</h1>
     <span id="connBadge" class="badge"><span class="dot"></span>未連線</span>
     <span id="opModeBadge" class="badge">OpMode: --</span>
     <span id="voltBadge" class="badge">電壓: --</span>
@@ -167,18 +217,25 @@
   <div class="col">
     <div class="card">
       <div class="card-head">
-        <h2><span class="step-num">1</span>一鍵全自動調參（免輸入參數）</h2>
+        <h2><span class="step-num">1</span>4 輪獨立同步調參設定</h2>
       </div>
       <div class="decision-box" style="margin-bottom:12px;">
-        <strong>零輸入自適應調參流程：</strong><br/>
-        • 統一從 <code>P=0, I=0, D=0, F=0</code> 起步，<strong>4 顆 Pod (LF/RF/LB/RB) 同步調適</strong>。<br/>
-        • 階段 1：4 輪同步極慢速開迴路爬坡，自動找出靜摩擦 <code>kF</code>。<br/>
-        • 階段 2：<code>kP</code> 由 0 小幅度遞增，偵測響應與臨界超調。<br/>
-        • 階段 3：<code>kD</code> 由 0 小幅度遞增，抑制超調且防高頻抖動。<br/>
-        • 階段 4：程式自動診斷（拉高 / 降低 P、D、F、I 並自動縮步長與回退），重複迭代直到 4 輪同時達標並通過雙向複驗！
+        <strong>4 顆 Pod 各自獨立尋優（統一從 0 起步）：</strong><br/>
+        • <code>LF / RF / LB / RB</code> 各自擁有獨立 PIDF 與獨立最佳化器，每次同步階躍同時評估 4 輪。<br/>
+        • 不需填任何 PIDF 初始值，只需決定「每輪測試組數」，程式自動依組數分配：靜摩擦辨識 → 0 起漸增 P/D → 安全鄰域掃描 → 自診斷微調 → Top 候選雙向複驗！
       </div>
 
       <div class="form-grid" style="margin-bottom:10px;">
+        <div class="field full">
+          <label>每顆 Pod 測試組數（總評估 = 4 × 組數，範圍 20 ~ 5000）</label>
+          <input id="trialCountInput" type="number" min="20" max="5000" step="10" value="1000" oninput="onTrialCountInput()" />
+          <div class="preset-row">
+            <button type="button" class="preset-btn" onclick="setTrialPreset(60)">60 組</button>
+            <button type="button" class="preset-btn" onclick="setTrialPreset(200)">200 組</button>
+            <button type="button" class="preset-btn" onclick="setTrialPreset(500)">500 組</button>
+            <button type="button" class="preset-btn active" onclick="setTrialPreset(1000)">1000 組</button>
+          </div>
+        </div>
         <div class="field full">
           <label>偵測到的 Swerve Tuner OpMode（自動選取）</label>
           <select id="opModeSelect"></select>
@@ -192,77 +249,86 @@
       <label class="check-row">
         <input id="chkAutoOpMode" type="checkbox" checked /> 自動 Init / Start / Stop OpMode
       </label>
+      <label class="check-row">
+        <input id="chkFastSim" type="checkbox" checked /> 離線模擬時使用極速運算（實車自動停用）
+      </label>
 
-      <div class="actions" style="margin-top:12px;">
-        <button id="btnStart" class="green" style="flex:1; height:40px; font-size:14px;" onclick="startAutoTune()" disabled>
-          ▶ 一鍵全自動調參（4 輪同步從 0 起調）
+      <div class="actions" style="margin-top:12px; gap:8px;">
+        <button id="btnStart" class="green" style="flex:1; height:40px; font-size:13.5px;" onclick="startAutoTune()" disabled>
+          ▶ 開始 4 輪獨立調參 (1000 組)
+        </button>
+        <button id="btnFinishEarly" class="secondary" style="height:40px; display:none;" onclick="requestEarlyFinish()">
+          ✓ 提前結算
         </button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <h2><span class="step-num">2</span>即時 PIDF 與自動決策狀態</h2>
+        <h2><span class="step-num">2</span>尋優進度與自動決策狀態</h2>
       </div>
-      <div class="pid-live-grid">
-        <div class="pid-pill"><div class="lbl">kP</div><div id="liveP" class="val">0.000</div></div>
-        <div class="pid-pill"><div class="lbl">kI</div><div id="liveI" class="val">0.000</div></div>
-        <div class="pid-pill"><div class="lbl">kD</div><div id="liveD" class="val">0.0000</div></div>
-        <div class="pid-pill"><div class="lbl">kF</div><div id="liveF" class="val">0.000</div></div>
+      <div class="stat-strip">
+        <div class="stat-mini"><div class="k">同步步數</div><div id="statCount" class="v">0 / 1000</div></div>
+        <div class="stat-mini"><div class="k">4輪達完美數</div><div id="statPerfect" class="v" style="color:var(--green)">0</div></div>
+        <div class="stat-mini"><div class="k">4輪平均最佳分</div><div id="statBestScore" class="v" style="color:var(--purple)">--</div></div>
       </div>
       <div id="decisionText" class="decision-box" style="margin-top:10px;">
-        等待啟動：程式會於每輪測試後依據 4 輪最差值與平均值，自動判斷下一步微調方向。
+        等待啟動：4 顆 Pod 會從 (0, 0, 0, 0) 起步各自調整專屬 PIDF，跑滿指定組數並完成雙向複驗後輸出 4 組獨立最佳參數。
       </div>
-      <div style="margin-top:10px; font-size:11.5px; color:var(--muted); font-weight:600;">完美達標條件（全部 4 輪同時滿足）</div>
+      <div style="margin-top:10px; font-size:11.5px; color:var(--muted); font-weight:600;">目前顯示輪 (<span id="critPodLabel">4輪最差</span>) 達標狀態</div>
       <div class="criteria-list">
-        <div id="critOs" class="crit-item"><span>最大超調 ≤ 2.0°</span><span>--</span></div>
-        <div id="critSs" class="crit-item"><span>最大靜差 ≤ 1.5°</span><span>--</span></div>
-        <div id="critStd" class="crit-item"><span>最大抖動 ≤ 0.8°</span><span>--</span></div>
-        <div id="critSettle" class="crit-item"><span>最慢收斂 ≤ 0.55s</span><span>--</span></div>
-        <div id="critRise" class="crit-item"><span>最慢 t90 ≤ 0.35s</span><span>--</span></div>
-        <div id="critOsc" class="crit-item"><span>震盪次數 ≤ 1</span><span>--</span></div>
+        <div id="critOs" class="crit-item"><span>超調 ≤ 2.0°</span><span>--</span></div>
+        <div id="critSs" class="crit-item"><span>靜差 ≤ 1.5°</span><span>--</span></div>
+        <div id="critStd" class="crit-item"><span>抖動 ≤ 0.8°</span><span>--</span></div>
+        <div id="critSettle" class="crit-item"><span>收斂 ≤ 0.55s</span><span>--</span></div>
+        <div id="critRise" class="crit-item"><span>t90 ≤ 0.35s</span><span>--</span></div>
+        <div id="critOsc" class="crit-item"><span>震盪 ≤ 1</span><span>--</span></div>
       </div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <h2><span class="step-num">3</span>快速驗證控制（4 輪同步）</h2>
+        <h2><span class="step-num">3</span>快速驗證控制（4 輪獨立 PIDF）</h2>
       </div>
       <div class="actions" style="margin-top:0; flex-wrap:wrap;">
         <button class="secondary sm" onclick="manualStepTest(0)">4輪 → 0°</button>
         <button class="secondary sm" onclick="manualStepTest(70)">4輪 → +70°</button>
         <button class="secondary sm" onclick="manualStepTest(-70)">4輪 → -70°</button>
-        <button class="secondary sm" onclick="applyBestToPanels()">套用最佳參數</button>
+        <button class="secondary sm" onclick="applyBestToPanels()">套用 4 輪最佳參數</button>
       </div>
       <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">
-        提示：建議在「輪子落地實載」狀態下執行調參，並確認已完成步驟 1（Analog Min/Max）與步驟 2（Offset 校正）。
+        提示：實車請先部署已更新的 <code>SwervePIDTuner.java</code>（含 <code>perPodPidf</code> 與 <code>lf/rf/lb/rb_kP~kF</code>），每 100 組會自動停頓 5 秒保護伺服散熱。
       </div>
     </div>
   </div>
 
   <!-- RIGHT MAIN AREA -->
   <div class="col">
-    <!-- 4 POD LIVE HUD -->
+    <!-- 4 POD INDEPENDENT LIVE HUD -->
     <div class="pod-grid">
       <div class="pod-card" style="--pod-color: #22c55e;">
-        <div class="pod-top"><span class="pod-name">LF 左前</span><span id="podErr0" class="pod-meta">err --</span></div>
-        <div id="podDeg0" class="pod-deg">0.0°</div>
-        <div id="podStat0" class="pod-meta">OS -- | 靜差 --</div>
+        <div class="pod-top"><span class="pod-name">LF 左前</span><span id="podPhase0" class="pod-phase-pill">待機</span></div>
+        <div class="pod-deg"><span id="podDeg0">0.0°</span><span id="podErr0" class="pod-meta">err --</span></div>
+        <div id="podPidf0" class="pod-pidf">P=0.000 I=0.000<br/>D=0.0000 F=0.000</div>
+        <div id="podStat0" class="pod-meta">best -- | OS -- | 靜差 --</div>
       </div>
       <div class="pod-card" style="--pod-color: #38bdf8;">
-        <div class="pod-top"><span class="pod-name">RF 右前</span><span id="podErr1" class="pod-meta">err --</span></div>
-        <div id="podDeg1" class="pod-deg">0.0°</div>
-        <div id="podStat1" class="pod-meta">OS -- | 靜差 --</div>
+        <div class="pod-top"><span class="pod-name">RF 右前</span><span id="podPhase1" class="pod-phase-pill">待機</span></div>
+        <div class="pod-deg"><span id="podDeg1">0.0°</span><span id="podErr1" class="pod-meta">err --</span></div>
+        <div id="podPidf1" class="pod-pidf">P=0.000 I=0.000<br/>D=0.0000 F=0.000</div>
+        <div id="podStat1" class="pod-meta">best -- | OS -- | 靜差 --</div>
       </div>
       <div class="pod-card" style="--pod-color: #a78bfa;">
-        <div class="pod-top"><span class="pod-name">LB 左後</span><span id="podErr2" class="pod-meta">err --</span></div>
-        <div id="podDeg2" class="pod-deg">0.0°</div>
-        <div id="podStat2" class="pod-meta">OS -- | 靜差 --</div>
+        <div class="pod-top"><span class="pod-name">LB 左後</span><span id="podPhase2" class="pod-phase-pill">待機</span></div>
+        <div class="pod-deg"><span id="podDeg2">0.0°</span><span id="podErr2" class="pod-meta">err --</span></div>
+        <div id="podPidf2" class="pod-pidf">P=0.000 I=0.000<br/>D=0.0000 F=0.000</div>
+        <div id="podStat2" class="pod-meta">best -- | OS -- | 靜差 --</div>
       </div>
       <div class="pod-card" style="--pod-color: #f472b6;">
-        <div class="pod-top"><span class="pod-name">RB 右後</span><span id="podErr3" class="pod-meta">err --</span></div>
-        <div id="podDeg3" class="pod-deg">0.0°</div>
-        <div id="podStat3" class="pod-meta">OS -- | 靜差 --</div>
+        <div class="pod-top"><span class="pod-name">RB 右後</span><span id="podPhase3" class="pod-phase-pill">待機</span></div>
+        <div class="pod-deg"><span id="podDeg3">0.0°</span><span id="podErr3" class="pod-meta">err --</span></div>
+        <div id="podPidf3" class="pod-pidf">P=0.000 I=0.000<br/>D=0.0000 F=0.000</div>
+        <div id="podStat3" class="pod-meta">best -- | OS -- | 靜差 --</div>
       </div>
     </div>
 
@@ -283,7 +349,10 @@
         <canvas id="swerveChart"></canvas>
       </div>
       <div class="progress-wrap">
-        <div class="stage-text" id="stageText">待機中：請先連上 Control Hub Wi-Fi 並按「連線 Panels」（或點「離線模擬預覽」試跑）</div>
+        <div class="progress-head">
+          <div class="stage-text" id="stageText">待機中：請設定測試組數並連上 Panels（或點「離線模擬預覽」試跑）</div>
+          <div class="eta-text" id="etaText">0 / 1000 (0.0%)</div>
+        </div>
         <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
       </div>
     </div>
@@ -291,22 +360,32 @@
     <!-- RESULT BANNER -->
     <div id="resultBanner" class="result-banner">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <strong id="resultTitle" style="color:var(--green); font-size:14.5px;">✓ 4 輪同步自動調參完成！最佳 Swerve PIDF 參數：</strong>
+        <strong id="resultTitle" style="color:var(--green); font-size:14.5px;">✓ 4 輪獨立自動調參完成！各自最佳 Swerve PIDF 參數：</strong>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="green sm" onclick="copyCode()">📋 複製 SwerveConstants 程式碼</button>
+          <button class="green sm" onclick="copyCode()">📋 複製 4 輪 SwerveConstants 程式碼</button>
           <button class="secondary sm" onclick="applyBestToPanels()">套用到 Panels</button>
-          <button class="secondary sm" onclick="exportCsv()">匯出 CSV</button>
+          <button class="secondary sm" onclick="exportCsv()">匯出 4 輪完整 CSV</button>
         </div>
       </div>
-      <div id="bestSummary" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+      <div id="champGrid" class="champ-grid"></div>
       <div class="code-box"><code id="javaCode"></code></div>
     </div>
 
     <!-- TRIAL TABLE -->
     <div class="card">
       <div class="card-head">
-        <h2>自動調參迭代紀錄（4 輪最差值與平均表現）</h2>
-        <button class="secondary xs" onclick="clearResults()">清除紀錄</button>
+        <h2>各輪實驗數據紀錄</h2>
+        <div class="tab-bar">
+          <button id="podTab0" class="tab-btn active" onclick="setTablePod(0)">LF</button>
+          <button id="podTab1" class="tab-btn" onclick="setTablePod(1)">RF</button>
+          <button id="podTab2" class="tab-btn" onclick="setTablePod(2)">LB</button>
+          <button id="podTab3" class="tab-btn" onclick="setTablePod(3)">RB</button>
+          <span class="tab-sep"></span>
+          <button id="tabLatest" class="tab-btn active" onclick="setTableView('latest')">最新 50 組</button>
+          <button id="tabTop" class="tab-btn" onclick="setTableView('top')">Top 25 最佳</button>
+          <button class="secondary xs" onclick="exportCsv()">CSV</button>
+          <button class="secondary xs" onclick="clearResults()">清除</button>
+        </div>
       </div>
       <div class="table-scroll">
         <table>
@@ -318,11 +397,11 @@
               <th>I</th>
               <th>D</th>
               <th>F</th>
-              <th>最慢 t90</th>
-              <th>最大超調</th>
-              <th>最慢收斂</th>
-              <th>最大靜差</th>
-              <th>最大抖動</th>
+              <th>t90</th>
+              <th>超調</th>
+              <th>收斂</th>
+              <th>靜差</th>
+              <th>抖動</th>
               <th>決策 / 狀態</th>
               <th>評分</th>
             </tr>
@@ -335,7 +414,7 @@
     <!-- LOGS -->
     <div class="card">
       <div class="card-head">
-        <h2>自動調參決策日誌</h2>
+        <h2>自動調參決策日誌（保留最新 300 筆）</h2>
       </div>
       <div id="logBox" class="log-box"></div>
     </div>
@@ -345,9 +424,13 @@
 <script>
 // ===================== CONSTANTS & CRITERIA =====================
 const POD_LABELS = ["LF", "RF", "LB", "RB"];
+const POD_PREFIX = ["lf", "rf", "lb", "rb"];
+const POD_CONST_NAMES = ["leftFront", "rightFront", "leftBack", "rightBack"];
 const POD_COLORS = ["#22c55e", "#38bdf8", "#a78bfa", "#f472b6"];
 
-// 完美達標門檻（全部 4 顆 Pod 同時滿足）
+const COOLDOWN_EVERY = 100;
+const COOLDOWN_SEC = 5.0;
+
 const PERFECT = {
   maxOvershootDeg: 2.0,
   maxSsErrDeg: 1.5,
@@ -357,8 +440,11 @@ const PERFECT = {
   maxOscCount: 1
 };
 
-const STEP_ANGLE_DEG = 70.0;   // 避開 Pedro CoaxialPod 90° 翻轉邊界
-const SETTLE_TOL_DEG = 2.5;    // 收斂判定容差 (±2.5°)
+const STEP_ANGLE_DEG = 70.0;
+const SETTLE_TOL_DEG = 2.5;
+const MIN_STEP_SEC = 0.65;
+const MAX_STEP_SEC = 1.05;
+const EARLY_SETTLE_HOLD_SEC = 0.25;
 
 // ===================== STATE =====================
 let ws = null;
@@ -366,27 +452,44 @@ let connected = false;
 let simMode = false;
 let simTimer = null;
 
-// 4-pod realistic physical simulator (slightly distinct per-pod friction & inertia)
 let simPods = [];
 let simCtrl = {
-  running: false, podIndex: 4,
+  running: false, podIndex: 4, perPodPidf: true,
   kP: 0, kI: 0, kD: 0, kF: 0,
+  pods: [
+    { kP: 0, kI: 0, kD: 0, kF: 0 },
+    { kP: 0, kI: 0, kD: 0, kF: 0 },
+    { kP: 0, kI: 0, kD: 0, kF: 0 },
+    { kP: 0, kI: 0, kD: 0, kF: 0 }
+  ],
   targetDeg: 0, outputEnabled: true, openLoopTest: false, openLoopPower: 0
 };
 
 let configurablesMap = {};
-let activeParams = { kP: 0, kI: 0, kD: 0, kF: 0, targetDeg: 0 };
+let activePodParams = [
+  { p: 0, i: 0, d: 0, f: 0 },
+  { p: 0, i: 0, d: 0, f: 0 },
+  { p: 0, i: 0, d: 0, f: 0 },
+  { p: 0, i: 0, d: 0, f: 0 }
+];
+let activeTargetDeg = 0;
 let latestState = { targetDeg: 0, pods: [0, 0, 0, 0], ts: 0 };
-let chartPoints = []; // { tMs, target, pods: [lf, rf, lb, rb] }
+let chartPoints = [];
 let packetTimestamps = [];
 
+let targetTrials = 1000;
+let completedSteps = 0;
 let tuningRunning = false;
 let abortRequested = false;
+let finishEarlyRequested = false;
 let sampleCollector = null;
 let sampleStartTime = 0;
-let trialResults = [];
-let bestResult = null;
-let stepToggleHigh = false;
+let tuneStartWallMs = 0;
+
+let podOptimizers = [null, null, null, null];
+let podChampions = [null, null, null, null];
+let tablePodIdx = 0;
+let tableView = "latest";
 
 // ===================== MATH HELPERS =====================
 function normAxisErrDeg(deg) {
@@ -405,6 +508,41 @@ function roundN(v, decimals) {
   return Math.round(v * f) / f;
 }
 
+function paramKey(p, i, d, f) {
+  return `${roundN(p, 3).toFixed(3)}_${roundN(i, 3).toFixed(3)}_${roundN(d, 4).toFixed(4)}_${roundN(f, 3).toFixed(3)}`;
+}
+
+function fmtDuration(sec) {
+  if (!isFinite(sec) || sec < 0) return "--";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m > 0 ? `${m}m${String(s).padStart(2, "0")}s` : `${s}s`;
+}
+
+function getConfiguredTrialCount() {
+  const raw = parseInt(document.getElementById("trialCountInput").value, 10);
+  if (!isFinite(raw)) return 1000;
+  return clamp(raw, 20, 5000);
+}
+
+function setTrialPreset(n) {
+  document.getElementById("trialCountInput").value = String(n);
+  onTrialCountInput();
+}
+
+function onTrialCountInput() {
+  const n = getConfiguredTrialCount();
+  targetTrials = n;
+  document.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.classList.toggle("active", parseInt(btn.textContent, 10) === n);
+  });
+  if (!tuningRunning) {
+    document.getElementById("btnStart").textContent = `▶ 開始 4 輪獨立調參 (${n} 組)`;
+    document.getElementById("statCount").textContent = `0 / ${n}`;
+    document.getElementById("etaText").textContent = `0 / ${n} (0.0%)`;
+  }
+}
+
 // ===================== UI & LOGGING =====================
 function log(msg, level = "") {
   const box = document.getElementById("logBox");
@@ -413,13 +551,25 @@ function log(msg, level = "") {
   if (level) div.className = "log-" + level;
   div.textContent = `[${now}] ${msg}`;
   box.appendChild(div);
+  while (box.childNodes.length > 300) {
+    box.removeChild(box.firstChild);
+  }
   box.scrollTop = box.scrollHeight;
 }
 
-function setStage(text, pct = null) {
+function setStage(text, doneCount = null) {
   document.getElementById("stageText").textContent = text;
-  if (pct !== null) {
-    document.getElementById("progressFill").style.width = `${clamp(pct, 0, 100)}%`;
+  if (doneCount !== null) {
+    const pct = clamp((doneCount / targetTrials) * 100, 0, 100);
+    document.getElementById("progressFill").style.width = `${pct.toFixed(1)}%`;
+    let etaStr = "";
+    if (doneCount > 2 && doneCount < targetTrials && tuneStartWallMs > 0) {
+      const elapsedSec = (performance.now() - tuneStartWallMs) / 1000;
+      const rate = doneCount / Math.max(0.1, elapsedSec);
+      const remSec = (targetTrials - doneCount) / Math.max(0.01, rate);
+      etaStr = ` · 剩餘約 ${fmtDuration(remSec)}`;
+    }
+    document.getElementById("etaText").textContent = `${doneCount} / ${targetTrials} (${pct.toFixed(1)}%)${etaStr}`;
   }
 }
 
@@ -433,32 +583,53 @@ function setConnBadge(text, cls) {
   el.innerHTML = `<span class="dot"></span>${text}`;
 }
 
-function updateLivePidHud() {
-  document.getElementById("liveP").textContent = activeParams.kP.toFixed(3);
-  document.getElementById("liveI").textContent = activeParams.kI.toFixed(3);
-  document.getElementById("liveD").textContent = activeParams.kD.toFixed(4);
-  document.getElementById("liveF").textContent = activeParams.kF.toFixed(3);
+function updatePodCardsHud() {
+  let totalPerf = 0;
+  let scoreSum = 0;
+  let scoreCnt = 0;
+  for (let i = 0; i < 4; i++) {
+    const pr = activePodParams[i];
+    document.getElementById(`podPidf${i}`).innerHTML =
+      `P=${pr.p.toFixed(3)} I=${pr.i.toFixed(3)}<br/>D=${pr.d.toFixed(4)} F=${pr.f.toFixed(3)}`;
+
+    const opt = podOptimizers[i];
+    if (opt) {
+      totalPerf += opt.perfectCount;
+      document.getElementById(`podPhase${i}`).textContent = opt.phaseLabel;
+      if (opt.best) {
+        scoreSum += opt.best.score;
+        scoreCnt++;
+        document.getElementById(`podStat${i}`).textContent =
+          `best ${opt.best.score.toFixed(1)} | OS ${opt.best.overshootDeg.toFixed(1)}° | 靜差 ${opt.best.absSsErr.toFixed(1)}°`;
+      }
+    }
+  }
+  document.getElementById("statCount").textContent = `${completedSteps} / ${targetTrials}`;
+  document.getElementById("statPerfect").textContent = String(totalPerf);
+  document.getElementById("statBestScore").textContent = scoreCnt > 0 ? (scoreSum / scoreCnt).toFixed(1) : "--";
 }
 
-function updateCriteriaHud(agg) {
-  if (!agg) return;
+function updateCriteriaHudForPods(perPodMetrics) {
+  if (!perPodMetrics || perPodMetrics.length !== 4) return;
+  const maxOs = Math.max(...perPodMetrics.map(p => p.overshootDeg));
+  const maxSs = Math.max(...perPodMetrics.map(p => p.absSsErr));
+  const maxStd = Math.max(...perPodMetrics.map(p => p.ssStd));
+  const worstSettle = Math.max(...perPodMetrics.map(p => p.settleTime));
+  const worstRise = Math.max(...perPodMetrics.map(p => p.rise90));
+  const maxOsc = Math.max(...perPodMetrics.map(p => p.oscCount));
+
   const setCrit = (id, label, valStr, pass) => {
     const el = document.getElementById(id);
     el.className = "crit-item " + (pass ? "pass" : "fail");
     el.innerHTML = `<span>${label}</span><span>${valStr} ${pass ? "✓" : "✗"}</span>`;
   };
-  setCrit("critOs",     "最大超調 ≤2.0°", `${agg.maxOvershoot.toFixed(1)}°`, agg.maxOvershoot <= PERFECT.maxOvershootDeg);
-  setCrit("critSs",     "最大靜差 ≤1.5°", `${agg.maxSsErr.toFixed(1)}°`,     agg.maxSsErr <= PERFECT.maxSsErrDeg);
-  setCrit("critStd",    "最大抖動 ≤0.8°", `${agg.maxStd.toFixed(2)}°`,       agg.maxStd <= PERFECT.maxStdDeg);
-  setCrit("critSettle", "最慢收斂 ≤0.55s", `${agg.worstSettle.toFixed(2)}s`, agg.worstSettle <= PERFECT.worstSettleSec);
-  setCrit("critRise",   "最慢 t90 ≤0.35s", `${agg.worstRise90 < 9 ? agg.worstRise90.toFixed(2) + "s" : "--"}`, agg.worstRise90 <= PERFECT.worstRise90Sec);
-  setCrit("critOsc",    "震盪次數 ≤1",     `${agg.maxOsc}`,                   agg.maxOsc <= PERFECT.maxOscCount);
-
-  for (let i = 0; i < 4; i++) {
-    const p = agg.perPod[i];
-    document.getElementById(`podStat${i}`).textContent =
-      `OS ${p.overshootDeg.toFixed(1)}° | 靜差 ${p.absSsErr.toFixed(1)}° | 抖動 ${p.ssStd.toFixed(2)}°`;
-  }
+  document.getElementById("critPodLabel").textContent = "4輪最差";
+  setCrit("critOs",     "超調 ≤2.0°", `${maxOs.toFixed(1)}°`, maxOs <= PERFECT.maxOvershootDeg);
+  setCrit("critSs",     "靜差 ≤1.5°", `${maxSs.toFixed(1)}°`, maxSs <= PERFECT.maxSsErrDeg);
+  setCrit("critStd",    "抖動 ≤0.8°", `${maxStd.toFixed(2)}°`, maxStd <= PERFECT.maxStdDeg);
+  setCrit("critSettle", "收斂 ≤0.55s", `${worstSettle.toFixed(2)}s`, worstSettle <= PERFECT.worstSettleSec);
+  setCrit("critRise",   "t90 ≤0.35s", `${worstRise < 9 ? worstRise.toFixed(2) + "s" : "--"}`, worstRise <= PERFECT.worstRise90Sec);
+  setCrit("critOsc",    "震盪 ≤1",     `${maxOsc}`, maxOsc <= PERFECT.maxOscCount);
 }
 
 // ===================== WEBSOCKET / PANELS =====================
@@ -574,7 +745,7 @@ function handlePanelsMessage(m) {
     }
 
     if (pods.every(v => v !== null)) {
-      onTelemetrySample(tDeg ?? activeParams.targetDeg, pods);
+      onTelemetrySample(tDeg ?? activeTargetDeg, pods);
     }
   }
 }
@@ -625,20 +796,25 @@ function populateConfigClasses() {
 function setFields(map) {
   const cls = document.getElementById("configClassSelect").value;
   const fields = configurablesMap[cls];
-  if (!fields) throw new Error(`找不到 @Configurable 類別：${cls}（請確認機器端已部署 SwervePIDTuner）`);
+  if (!fields) throw new Error(`找不到 @Configurable 類別：${cls}（請確認機器端已部署新版 SwervePIDTuner.java）`);
 
   const payload = [];
   for (const [fieldName, val] of Object.entries(map)) {
     const info = fields[fieldName];
-    if (!info) throw new Error(`在 ${cls} 中找不到欄位「${fieldName}」`);
+    if (!info) {
+      throw new Error(`在 ${cls} 中找不到欄位「${fieldName}」（請確認已重新編譯並部署最新 SwervePIDTuner.java）`);
+    }
     payload.push({ id: info.id, newValueString: String(val) });
-    if (fieldName === "kP") activeParams.kP = Number(val);
-    if (fieldName === "kI") activeParams.kI = Number(val);
-    if (fieldName === "kD") activeParams.kD = Number(val);
-    if (fieldName === "kF") activeParams.kF = Number(val);
-    if (fieldName === "targetDeg") activeParams.targetDeg = Number(val);
+    if (fieldName === "targetDeg") activeTargetDeg = Number(val);
+    for (let i = 0; i < 4; i++) {
+      const pre = POD_PREFIX[i];
+      if (fieldName === `${pre}_kP`) activePodParams[i].p = Number(val);
+      if (fieldName === `${pre}_kI`) activePodParams[i].i = Number(val);
+      if (fieldName === `${pre}_kD`) activePodParams[i].d = Number(val);
+      if (fieldName === `${pre}_kF`) activePodParams[i].f = Number(val);
+    }
   }
-  updateLivePidHud();
+  updatePodCardsHud();
   sendWs({
     pluginID: "com.bylazar.configurables",
     messageID: "updatedConfigurable",
@@ -646,15 +822,64 @@ function setFields(map) {
   });
 }
 
-// ===================== 4-POD REALISTIC SIMULATION =====================
+function buildPerPodFieldMap(podParamsArr, extra = {}) {
+  const m = { perPodPidf: true, podIndex: 4, ...extra };
+  for (let i = 0; i < 4; i++) {
+    const pre = POD_PREFIX[i];
+    m[`${pre}_kP`] = podParamsArr[i].p;
+    m[`${pre}_kI`] = podParamsArr[i].i;
+    m[`${pre}_kD`] = podParamsArr[i].d;
+    m[`${pre}_kF`] = podParamsArr[i].f;
+  }
+  return m;
+}
+
+// ===================== 4-POD INDEPENDENT PHYSICS SIMULATION =====================
 function initSimPods() {
-  // 4 pods with slightly different static friction, damping, and inertia (just like real swerve pods)
+  // 4 pods with distinctly different friction, gain, and damping so each pod converges to its OWN unique optimal PIDF!
   simPods = [
-    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.022, gain: 610, damping: 14.5 },
-    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.019, gain: 635, damping: 14.0 },
-    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.025, gain: 590, damping: 15.0 },
-    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.021, gain: 615, damping: 14.2 }
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.024, gain: 585, damping: 13.8 }, // LF
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.017, gain: 660, damping: 14.8 }, // RF
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.029, gain: 545, damping: 15.6 }, // LB
+    { deg: 0, vel: 0, prevErr: 0, integral: 0, breakaway: 0.021, gain: 625, damping: 13.2 }  // RB
   ];
+}
+
+function stepSimPhysics(dt = 0.02) {
+  for (let i = 0; i < 4; i++) {
+    const p = simPods[i];
+    const g = simCtrl.perPodPidf ? simCtrl.pods[i] : simCtrl;
+    let cmd = 0;
+    if (!simCtrl.outputEnabled) {
+      cmd = 0;
+    } else if (simCtrl.openLoopTest) {
+      cmd = clamp(simCtrl.openLoopPower, -0.5, 0.5);
+    } else {
+      const errRad = normAxisErrDeg(simCtrl.targetDeg - p.deg) * Math.PI / 180.0;
+      const dErrRad = (errRad - p.prevErr) / dt;
+      p.prevErr = errRad;
+      p.integral = clamp(p.integral + errRad * dt, -0.5, 0.5);
+      const ff = Math.abs(errRad) > 0.005 ? Math.sign(errRad) * g.kF : 0;
+      const dNoise = ((Math.random() - 0.5) * 0.018) / dt;
+      cmd = clamp(g.kP * errRad + g.kI * p.integral + g.kD * (dErrRad + dNoise) + ff, -1, 1);
+    }
+
+    let effectiveCmd = 0;
+    if (Math.abs(cmd) > p.breakaway) {
+      effectiveCmd = Math.sign(cmd) * (Math.abs(cmd) - p.breakaway);
+    } else if (Math.abs(p.vel) > 5) {
+      effectiveCmd = cmd;
+    }
+    const accel = effectiveCmd * p.gain * 14.0 - p.damping * p.vel;
+    p.vel += accel * dt;
+    if (Math.abs(cmd) <= p.breakaway && Math.abs(p.vel) < 4) p.vel = 0;
+    p.deg += p.vel * dt;
+  }
+  return simPods.map(p => p.deg + (Math.random() - 0.5) * 0.26);
+}
+
+function isFastSimActive() {
+  return simMode && document.getElementById("chkFastSim").checked;
 }
 
 function toggleSimulation() {
@@ -666,8 +891,14 @@ function toggleSimulation() {
   simMode = true;
   initSimPods();
   simCtrl = {
-    running: false, podIndex: 4,
+    running: false, podIndex: 4, perPodPidf: true,
     kP: 0, kI: 0, kD: 0, kF: 0,
+    pods: [
+      { kP: 0, kI: 0, kD: 0, kF: 0 },
+      { kP: 0, kI: 0, kD: 0, kF: 0 },
+      { kP: 0, kI: 0, kD: 0, kF: 0 },
+      { kP: 0, kI: 0, kD: 0, kF: 0 }
+    ],
     targetDeg: 0, outputEnabled: true, openLoopTest: false, openLoopPower: 0
   };
 
@@ -676,60 +907,34 @@ function toggleSimulation() {
   document.getElementById("btnStart").disabled = false;
   document.getElementById("voltBadge").textContent = "電壓: 12.65 V (模擬)";
 
-  configurablesMap = {
-    SwervePIDTuner: {
-      podIndex: { id: "sim-podIndex", value: "4", type: "INT" },
-      kP: { id: "sim-kP", value: "0", type: "DOUBLE" },
-      kI: { id: "sim-kI", value: "0", type: "DOUBLE" },
-      kD: { id: "sim-kD", value: "0", type: "DOUBLE" },
-      kF: { id: "sim-kF", value: "0", type: "DOUBLE" },
-      targetDeg: { id: "sim-targetDeg", value: "0", type: "DOUBLE" },
-      autoOscillate: { id: "sim-autoOsc", value: "false", type: "BOOLEAN" },
-      outputEnabled: { id: "sim-outEn", value: "true", type: "BOOLEAN" },
-      openLoopTest: { id: "sim-olTest", value: "false", type: "BOOLEAN" },
-      openLoopPower: { id: "sim-olPow", value: "0", type: "DOUBLE" }
-    }
+  const simFields = {
+    podIndex: { id: "sim-podIndex", value: "4", type: "INT" },
+    perPodPidf: { id: "sim-perPodPidf", value: "true", type: "BOOLEAN" },
+    kP: { id: "sim-kP", value: "0", type: "DOUBLE" },
+    kI: { id: "sim-kI", value: "0", type: "DOUBLE" },
+    kD: { id: "sim-kD", value: "0", type: "DOUBLE" },
+    kF: { id: "sim-kF", value: "0", type: "DOUBLE" },
+    targetDeg: { id: "sim-targetDeg", value: "0", type: "DOUBLE" },
+    autoOscillate: { id: "sim-autoOsc", value: "false", type: "BOOLEAN" },
+    outputEnabled: { id: "sim-outEn", value: "true", type: "BOOLEAN" },
+    openLoopTest: { id: "sim-olTest", value: "false", type: "BOOLEAN" },
+    openLoopPower: { id: "sim-olPow", value: "0", type: "DOUBLE" }
   };
-  populateOpModes(["3. Swerve Turn PIDF Tuner"]);
+  for (const pre of POD_PREFIX) {
+    simFields[`${pre}_kP`] = { id: `sim-${pre}_kP`, value: "0", type: "DOUBLE" };
+    simFields[`${pre}_kI`] = { id: `sim-${pre}_kI`, value: "0", type: "DOUBLE" };
+    simFields[`${pre}_kD`] = { id: `sim-${pre}_kD`, value: "0", type: "DOUBLE" };
+    simFields[`${pre}_kF`] = { id: `sim-${pre}_kF`, value: "0", type: "DOUBLE" };
+  }
+  configurablesMap = { SwervePIDTuner: simFields };
+
+  populateOpModes(["3. SwervePID調適"]);
   populateConfigClasses();
-  log("已進入 4 輪 Swerve 離線物理模擬（4 顆 Pod 具備各自靜摩擦 0.019~0.025、慣量與類比雜訊）。", "info");
+  log("已進入 4 輪獨立特性模擬模式（LF/RF/LB/RB 具備各自不同的靜摩擦 0.017~0.029 與慣量阻尼，可驗證 4 輪獨立尋優）。", "info");
 
   simTimer = setInterval(() => {
-    const dt = 0.02; // 50 Hz
-    if (simCtrl.running) {
-      for (let i = 0; i < 4; i++) {
-        const p = simPods[i];
-        let cmd = 0;
-        if (!simCtrl.outputEnabled) {
-          cmd = 0;
-        } else if (simCtrl.openLoopTest) {
-          cmd = clamp(simCtrl.openLoopPower, -0.5, 0.5);
-        } else {
-          // Pedro CoaxialPod controller operates in radians!
-          const errRad = normAxisErrDeg(simCtrl.targetDeg - p.deg) * Math.PI / 180.0;
-          const dErrRad = (errRad - p.prevErr) / dt;
-          p.prevErr = errRad;
-          p.integral = clamp(p.integral + errRad * dt, -0.5, 0.5);
-          const ff = Math.abs(errRad) > 0.005 ? Math.sign(errRad) * simCtrl.kF : 0;
-          // Simulate analog noise amplified by kD
-          const dNoise = ((Math.random() - 0.5) * 0.018) / dt;
-          cmd = clamp(simCtrl.kP * errRad + simCtrl.kI * p.integral + simCtrl.kD * (dErrRad + dNoise) + ff, -1, 1);
-        }
-
-        // Static + viscous friction 2nd-order servo dynamics
-        let effectiveCmd = 0;
-        if (Math.abs(cmd) > p.breakaway) {
-          effectiveCmd = Math.sign(cmd) * (Math.abs(cmd) - p.breakaway);
-        } else if (Math.abs(p.vel) > 5) {
-          effectiveCmd = cmd;
-        }
-        const accel = effectiveCmd * p.gain * 14.0 - p.damping * p.vel;
-        p.vel += accel * dt;
-        if (Math.abs(cmd) <= p.breakaway && Math.abs(p.vel) < 4) p.vel = 0;
-        p.deg += p.vel * dt;
-      }
-
-      const noisyPods = simPods.map(p => p.deg + (Math.random() - 0.5) * 0.28);
+    if (simCtrl.running && !(tuningRunning && isFastSimActive())) {
+      const noisyPods = stepSimPhysics(0.02);
       onTelemetrySample(simCtrl.targetDeg, noisyPods);
     }
   }, 20);
@@ -754,7 +959,7 @@ function handleSimSend(obj) {
       simCtrl.openLoopTest = false;
       simCtrl.openLoopPower = 0;
       simCtrl.outputEnabled = true;
-      document.getElementById("opModeBadge").textContent = `OpMode: 3. Swerve Turn PIDF Tuner (RUNNING)`;
+      document.getElementById("opModeBadge").textContent = `OpMode: 3. SwervePID調適 (RUNNING)`;
       document.getElementById("opModeBadge").className = "badge ok";
     } else if (obj.messageID === "stopActiveOpMode") {
       simCtrl.running = false;
@@ -767,14 +972,22 @@ function handleSimSend(obj) {
     for (const item of obj.data) {
       const s = item.newValueString;
       if (item.id === "sim-podIndex") simCtrl.podIndex = parseInt(s, 10);
-      if (item.id === "sim-kP") { simCtrl.kP = parseFloat(s); simPods.forEach(p => p.integral = 0); }
-      if (item.id === "sim-kI") { simCtrl.kI = parseFloat(s); simPods.forEach(p => p.integral = 0); }
+      if (item.id === "sim-perPodPidf") simCtrl.perPodPidf = (s === "true");
+      if (item.id === "sim-kP") simCtrl.kP = parseFloat(s);
+      if (item.id === "sim-kI") simCtrl.kI = parseFloat(s);
       if (item.id === "sim-kD") simCtrl.kD = parseFloat(s);
       if (item.id === "sim-kF") simCtrl.kF = parseFloat(s);
       if (item.id === "sim-targetDeg") simCtrl.targetDeg = parseFloat(s);
       if (item.id === "sim-outEn") simCtrl.outputEnabled = (s === "true");
       if (item.id === "sim-olTest") simCtrl.openLoopTest = (s === "true");
       if (item.id === "sim-olPow") simCtrl.openLoopPower = parseFloat(s);
+      for (let i = 0; i < 4; i++) {
+        const pre = POD_PREFIX[i];
+        if (item.id === `sim-${pre}_kP`) { simCtrl.pods[i].kP = parseFloat(s); simPods[i].integral = 0; }
+        if (item.id === `sim-${pre}_kI`) { simCtrl.pods[i].kI = parseFloat(s); simPods[i].integral = 0; }
+        if (item.id === `sim-${pre}_kD`) simCtrl.pods[i].kD = parseFloat(s);
+        if (item.id === `sim-${pre}_kF`) simCtrl.pods[i].kF = parseFloat(s);
+      }
     }
   }
 }
@@ -827,7 +1040,6 @@ function drawChart() {
   const xOf = (tMs) => padL + ((tMs - (now - winMs)) / winMs) * plotW;
   const yOf = (deg) => padT + plotH - ((clamp(deg, minY, maxY) - minY) / (maxY - minY)) * plotH;
 
-  // Grid lines
   ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.08)" : "#1c2944";
   ctx.lineWidth = 1;
   ctx.fillStyle = isLight ? "#64748b" : "#7a8fb0";
@@ -840,7 +1052,6 @@ function drawChart() {
   }
 
   if (chartPoints.length > 1) {
-    // Tolerance band around target (±2.5°)
     ctx.fillStyle = "rgba(245, 158, 11, 0.09)";
     ctx.beginPath();
     for (let i = 0; i < chartPoints.length; i++) {
@@ -853,7 +1064,6 @@ function drawChart() {
     ctx.closePath();
     ctx.fill();
 
-    // Target dashed line
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 1.8;
     ctx.setLineDash([6, 4]);
@@ -865,7 +1075,6 @@ function drawChart() {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 4 Pod curves (display axis-nearest angle relative to target to avoid 180° visual jump)
     for (let p = 0; p < 4; p++) {
       ctx.strokeStyle = POD_COLORS[p];
       ctx.lineWidth = 2.0;
@@ -884,24 +1093,62 @@ function drawChart() {
 }
 requestAnimationFrame(drawChart);
 
-// ===================== STEP RESPONSE ANALYSIS (4 PODS SIMULTANEOUSLY) =====================
+// ===================== PER-POD METRICS & STEP COLLECTION =====================
 function sleep(ms) {
   return new Promise((resolve, reject) => {
     const start = performance.now();
     const tick = () => {
       if (abortRequested) { reject(new Error("ABORTED")); return; }
       if (performance.now() - start >= ms) { resolve(); return; }
-      setTimeout(tick, 20);
+      setTimeout(tick, 18);
     };
     tick();
   });
 }
 
-async function collectSamples(durationSec) {
+function yieldFrame(ms = 4) {
+  return new Promise((resolve, reject) => {
+    if (abortRequested) { reject(new Error("ABORTED")); return; }
+    setTimeout(() => {
+      if (abortRequested) reject(new Error("ABORTED"));
+      else resolve();
+    }, ms);
+  });
+}
+
+async function collectSamplesFixed(durationSec) {
   sampleCollector = [];
   sampleStartTime = performance.now();
   try {
     await sleep(durationSec * 1000);
+    return sampleCollector.slice();
+  } finally {
+    sampleCollector = null;
+  }
+}
+
+async function collectStepSmart(targetDeg) {
+  sampleCollector = [];
+  sampleStartTime = performance.now();
+  let settledSince = null;
+  try {
+    while (true) {
+      if (abortRequested) throw new Error("ABORTED");
+      const elapsedSec = (performance.now() - sampleStartTime) / 1000.0;
+      if (elapsedSec >= MAX_STEP_SEC) break;
+
+      if (elapsedSec >= MIN_STEP_SEC && sampleCollector.length >= 8) {
+        const last = sampleCollector[sampleCollector.length - 1];
+        const allInBand = last.pods.every(deg => Math.abs(normAxisErrDeg(targetDeg - deg)) <= SETTLE_TOL_DEG);
+        if (allInBand) {
+          if (settledSince === null) settledSince = elapsedSec;
+          if (elapsedSec - settledSince >= EARLY_SETTLE_HOLD_SEC) break;
+        } else {
+          settledSince = null;
+        }
+      }
+      await sleep(20);
+    }
     return sampleCollector.slice();
   } finally {
     sampleCollector = null;
@@ -945,128 +1192,469 @@ function analyzePodStep(samples, podIdx, startDeg, targetDeg) {
   }
 
   const endT = samples[samples.length - 1]?.t || 0;
-  const tail = samples.filter(s => s.t >= Math.max(0.5, endT - 0.45));
+  const tail = samples.filter(s => s.t >= Math.max(0.28, endT - 0.30));
   const errs = tail.map(s => normAxisErrDeg(targetDeg - s.pods[podIdx]));
   const meanErr = errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length);
   const variance = errs.reduce((a, e) => a + Math.pow(e - meanErr, 2), 0) / Math.max(1, errs.length);
   const ssStd = Math.sqrt(variance);
 
-  // If pod never settled within window, reflect full duration
   const lastErr = samples.length ? Math.abs(normAxisErrDeg(targetDeg - samples[samples.length - 1].pods[podIdx])) : 90;
   if (lastErr > SETTLE_TOL_DEG) {
     settleTime = Math.max(settleTime, endT);
   }
 
-  return {
-    pod: POD_LABELS[podIdx],
-    rise90: rise90 ?? 9.99,
-    overshootDeg: maxOvershootDeg,
-    settleTime,
-    ssErr: meanErr,
-    absSsErr: Math.abs(meanErr),
-    ssStd,
-    oscCount,
-    finalErr: lastErr
-  };
-}
-
-function analyzeFourPods(samples, startPods, targetDeg) {
-  const perPod = [];
-  for (let i = 0; i < 4; i++) {
-    perPod.push(analyzePodStep(samples, i, startPods[i], targetDeg));
-  }
-
-  const worstRise90 = Math.max(...perPod.map(p => p.rise90));
-  const avgRise90   = perPod.reduce((s, p) => s + p.rise90, 0) / 4;
-  const maxOvershoot = Math.max(...perPod.map(p => p.overshootDeg));
-  const avgOvershoot = perPod.reduce((s, p) => s + p.overshootDeg, 0) / 4;
-  const worstSettle = Math.max(...perPod.map(p => p.settleTime));
-  const avgSettle   = perPod.reduce((s, p) => s + p.settleTime, 0) / 4;
-  const maxSsErr    = Math.max(...perPod.map(p => p.absSsErr));
-  const avgSsErr    = perPod.reduce((s, p) => s + p.absSsErr, 0) / 4;
-  const maxStd      = Math.max(...perPod.map(p => p.ssStd));
-  const maxOsc      = Math.max(...perPod.map(p => p.oscCount));
-  const maxFinalErr = Math.max(...perPod.map(p => p.finalErr));
+  const riseVal = rise90 ?? 9.99;
+  const absSsErr = Math.abs(meanErr);
 
   const isPerfect =
-    maxOvershoot <= PERFECT.maxOvershootDeg &&
-    maxSsErr     <= PERFECT.maxSsErrDeg &&
-    maxStd       <= PERFECT.maxStdDeg &&
-    worstSettle  <= PERFECT.worstSettleSec &&
-    worstRise90  <= PERFECT.worstRise90Sec &&
-    maxOsc       <= PERFECT.maxOscCount;
+    maxOvershootDeg <= PERFECT.maxOvershootDeg &&
+    absSsErr        <= PERFECT.maxSsErrDeg &&
+    ssStd           <= PERFECT.maxStdDeg &&
+    settleTime      <= PERFECT.worstSettleSec &&
+    riseVal         <= PERFECT.worstRise90Sec &&
+    oscCount        <= PERFECT.maxOscCount;
 
-  // Lower score is better; heavily emphasizes worst pod so ALL 4 pods are crisp & synchronized
-  const osPen = maxOvershoot > PERFECT.maxOvershootDeg
-    ? 18 + (maxOvershoot - PERFECT.maxOvershootDeg) * 14
-    : maxOvershoot * 2.5;
-  const stdPen = maxStd > PERFECT.maxStdDeg
-    ? 15 + (maxStd - PERFECT.maxStdDeg) * 28
-    : maxStd * 4.0;
-  const ssPen = maxSsErr > PERFECT.maxSsErrDeg
-    ? 10 + (maxSsErr - PERFECT.maxSsErrDeg) * 8
-    : maxSsErr * 2.5;
-  const oscPen = maxOsc > PERFECT.maxOscCount ? (maxOsc - PERFECT.maxOscCount) * 16 : 0;
-  const unreachedPen = worstRise90 >= 9 ? 120 : 0;
+  const osPen = maxOvershootDeg > PERFECT.maxOvershootDeg
+    ? 18 + (maxOvershootDeg - PERFECT.maxOvershootDeg) * 14
+    : maxOvershootDeg * 2.5;
+  const stdPen = ssStd > PERFECT.maxStdDeg
+    ? 15 + (ssStd - PERFECT.maxStdDeg) * 28
+    : ssStd * 4.0;
+  const ssPen = absSsErr > PERFECT.maxSsErrDeg
+    ? 10 + (absSsErr - PERFECT.maxSsErrDeg) * 8
+    : absSsErr * 2.5;
+  const oscPen = oscCount > PERFECT.maxOscCount ? (oscCount - PERFECT.maxOscCount) * 16 : 0;
+  const unreachedPen = riseVal >= 9 ? 120 : 0;
 
   const score =
-    worstSettle * 26.0 +
-    avgSettle * 10.0 +
-    Math.min(worstRise90, 2.0) * 18.0 +
-    avgOvershoot * 2.0 +
-    avgSsErr * 2.0 +
+    settleTime * 34.0 +
+    Math.min(riseVal, 2.0) * 18.0 +
     osPen + stdPen + ssPen + oscPen + unreachedPen;
 
   return {
-    perPod,
-    worstRise90, avgRise90,
-    maxOvershoot, avgOvershoot,
-    worstSettle, avgSettle,
-    maxSsErr, avgSsErr,
-    maxStd, maxOsc, maxFinalErr,
-    isPerfect, score
+    pod: POD_LABELS[podIdx],
+    rise90: riseVal,
+    overshootDeg: maxOvershootDeg,
+    settleTime,
+    ssErr: meanErr,
+    absSsErr,
+    ssStd,
+    oscCount,
+    finalErr: lastErr,
+    isPerfect,
+    score
   };
 }
 
-// Execute a single clean 4-pod synchronized step test (always picks the farther endpoint 0° or +70° so step size is guaranteed large)
-async function runFourPodStep(p, i, d, f, durationSec = 1.35) {
-  setFields({ kP: p, kI: i, kD: d, kF: f, openLoopTest: false, openLoopPower: 0, outputEnabled: true, podIndex: 4 });
-  await sleep(60);
+async function runSynchronizedStep(podParamsArr, forcedTarget = null) {
+  setFields(buildPerPodFieldMap(podParamsArr, {
+    openLoopTest: false, openLoopPower: 0, outputEnabled: true
+  }));
 
-  const startPods = latestState.pods.slice();
-  const avgDistTo0  = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(0.0 - deg)), 0) / 4;
-  const avgDistTo70 = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(STEP_ANGLE_DEG - deg)), 0) / 4;
-  const nextTarget = (avgDistTo70 >= avgDistTo0) ? STEP_ANGLE_DEG : 0.0;
+  let samples;
+  let startPods;
+  let nextTarget;
 
-  setFields({ targetDeg: nextTarget });
-  const samples = await collectSamples(durationSec);
-  if (samples.length < 5) {
-    throw new Error("遙測數據中斷（收到筆數不足），已安全中止！");
+  if (isFastSimActive()) {
+    startPods = simPods.map(x => x.deg);
+    if (forcedTarget !== null) {
+      nextTarget = forcedTarget;
+    } else {
+      const avgDistTo0  = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(0.0 - deg)), 0) / 4;
+      const avgDistTo70 = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(STEP_ANGLE_DEG - deg)), 0) / 4;
+      nextTarget = (avgDistTo70 >= avgDistTo0) ? STEP_ANGLE_DEG : 0.0;
+    }
+    setFields({ targetDeg: nextTarget });
+
+    samples = [];
+    const dt = 0.02;
+    const maxTicks = Math.round(MAX_STEP_SEC / dt);
+    const minTicks = Math.round(MIN_STEP_SEC / dt);
+    const holdTicks = Math.round(EARLY_SETTLE_HOLD_SEC / dt);
+    let settledTicks = 0;
+
+    for (let tick = 1; tick <= maxTicks; tick++) {
+      const noisyPods = stepSimPhysics(dt);
+      const t = tick * dt;
+      samples.push({ t, target: nextTarget, pods: noisyPods });
+      if (tick === maxTicks || tick % 8 === 0) {
+        onTelemetrySample(nextTarget, noisyPods);
+      }
+      if (tick >= minTicks) {
+        const allInBand = noisyPods.every(deg => Math.abs(normAxisErrDeg(nextTarget - deg)) <= SETTLE_TOL_DEG);
+        settledTicks = allInBand ? settledTicks + 1 : 0;
+        if (settledTicks >= holdTicks) break;
+      }
+    }
+    await yieldFrame(completedSteps % 3 === 0 ? 8 : 2);
+  } else {
+    await sleep(45);
+    startPods = latestState.pods.slice();
+    if (forcedTarget !== null) {
+      nextTarget = forcedTarget;
+    } else {
+      const avgDistTo0  = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(0.0 - deg)), 0) / 4;
+      const avgDistTo70 = startPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(STEP_ANGLE_DEG - deg)), 0) / 4;
+      nextTarget = (avgDistTo70 >= avgDistTo0) ? STEP_ANGLE_DEG : 0.0;
+    }
+    setFields({ targetDeg: nextTarget });
+    samples = await collectStepSmart(nextTarget);
+    if (samples.length < 5) {
+      throw new Error("遙測數據中斷（收到筆數不足），已安全中止！");
+    }
   }
-  const agg = analyzeFourPods(samples, startPods, nextTarget);
-  updateCriteriaHud(agg);
-  return agg;
+
+  const perPod = [];
+  for (let i = 0; i < 4; i++) {
+    perPod.push(analyzePodStep(samples, i, startPods[i], nextTarget));
+  }
+  updateCriteriaHudForPods(perPod);
+  return { perPod, targetDeg: nextTarget };
+}
+
+// ===================== INDEPENDENT PER-POD OPTIMIZER =====================
+class PodOptimizer {
+  constructor(podIdx, anchorF, exploreBudget) {
+    this.podIdx = podIdx;
+    this.label = POD_LABELS[podIdx];
+    this.exploreBudget = exploreBudget;
+
+    this.trials = [];
+    this.triedKeys = new Set();
+    this.best = null;
+    this.perfectCount = 0;
+
+    this.safeMaxP = 0.90;
+    this.safeMaxD = 0.025;
+    this.safeMaxF = 0.045;
+    this.safeMaxI = 0.035;
+
+    this.anchorF = anchorF;
+    this.anchorP = 0.0;
+    this.anchorD = 0.0;
+
+    // Internal phase state machine (strictly starts from 0!)
+    this.phase = "RAMP_P"; // RAMP_P -> RAMP_D -> GRID -> REFINE
+    this.phaseLabel = "2.漸增P";
+    this.curP = 0.0;
+    this.curD = 0.0;
+    this.rampStepP = exploreBudget < 60 ? 0.06 : 0.035;
+    this.rampStepD = exploreBudget < 60 ? 0.0020 : 0.0012;
+    this.rampIter = 0;
+    this.dWorse = 0;
+    this.bestDScore = Infinity;
+
+    this.gridQueue = [];
+    this.gridLimit = Math.min(exploreBudget, Math.max(25, Math.round(exploreBudget * 0.36)));
+
+    this.stepScales = [
+      { name: "中步精調", p: 0.020, d: 0.0010, f: 0.003, i: 0.004 },
+      { name: "小步精調", p: 0.010, d: 0.0005, f: 0.002, i: 0.002 },
+      { name: "微步精調", p: 0.005, d: 0.0002, f: 0.001, i: 0.001 },
+      { name: "極微精調", p: 0.002, d: 0.0001, f: 0.001, i: 0.001 }
+    ];
+    this.scaleIdx = 0;
+    this.scaleStagnant = 0;
+    this.seedCursor = 0;
+  }
+
+  clampParams(p, i, d, f) {
+    return {
+      p: roundN(clamp(p, 0.0, this.safeMaxP), 3),
+      i: roundN(clamp(i, 0.0, this.safeMaxI), 3),
+      d: roundN(clamp(d, 0.0, this.safeMaxD), 4),
+      f: roundN(clamp(f, 0.0, this.safeMaxF), 3)
+    };
+  }
+
+  getTopDistinct(k) {
+    const sorted = this.trials.slice().sort((a, b) => a.score - b.score);
+    const seen = new Set();
+    const out = [];
+    for (const t of sorted) {
+      const key = paramKey(t.p, t.i, t.d, t.f);
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(t);
+        if (out.length >= k) break;
+      }
+    }
+    return out;
+  }
+
+  buildGridQueue() {
+    const pOffsets = [-0.12, -0.08, -0.04, -0.02, 0, 0.02, 0.04, 0.08, 0.12];
+    const dOffsets = [-0.0036, -0.0022, -0.0010, 0, 0.0010, 0.0022, 0.0036];
+    const fOffsets = [-0.006, -0.003, 0, 0.003, 0.006];
+    const iChoices = [0.0, 0.005, 0.012];
+
+    const list = [];
+    for (const dp of pOffsets) {
+      for (const dd of dOffsets) {
+        for (const df of fOffsets) {
+          for (const iv of iChoices) {
+            if (iv > 0 && (Math.abs(dp) > 0.05 || Math.abs(dd) > 0.0022 || Math.abs(df) > 0.003)) continue;
+            const c = this.clampParams(this.anchorP + dp, iv, this.anchorD + dd, this.anchorF + df);
+            c.p = Math.max(0.04, c.p);
+            const dist = Math.abs(dp / 0.04) + Math.abs(dd / 0.0015) + Math.abs(df / 0.003) + (iv > 0 ? 1.5 : 0);
+            list.push({ ...c, dist });
+          }
+        }
+      }
+    }
+    list.sort((a, b) => a.dist - b.dist);
+    this.gridQueue = list;
+  }
+
+  nextCandidate() {
+    if (this.phase === "RAMP_P") {
+      this.phaseLabel = "2.漸增P";
+      const nextP = roundN(this.curP + this.rampStepP, 3);
+      if (this.rampIter >= 22 || nextP > this.safeMaxP) {
+        this.anchorP = this.best ? this.best.p : Math.max(0.15, this.curP);
+        this.phase = "RAMP_D";
+        this.rampIter = 0;
+        this.curD = 0.0;
+        this.bestDScore = this.best ? this.best.score : Infinity;
+        return this.nextCandidate();
+      }
+      this.curP = nextP;
+      this.rampIter++;
+      return { ...this.clampParams(this.curP, 0, 0, this.anchorF), stage: "2.漸增P", reason: `kP由0遞增(+${this.rampStepP})` };
+    }
+
+    if (this.phase === "RAMP_D") {
+      this.phaseLabel = "2.漸增D";
+      const nextD = roundN(this.curD + this.rampStepD, 4);
+      if (this.rampIter >= 16 || nextD > this.safeMaxD) {
+        this.anchorD = this.best ? this.best.d : 0.006;
+        this.buildGridQueue();
+        this.phase = "GRID";
+        return this.nextCandidate();
+      }
+      this.curD = nextD;
+      this.rampIter++;
+      return { ...this.clampParams(this.anchorP, 0, this.curD, this.anchorF), stage: "2.漸增D", reason: `kD由0遞增(+${this.rampStepD})` };
+    }
+
+    if (this.phase === "GRID") {
+      this.phaseLabel = "3.鄰域探索";
+      if (this.trials.length < this.gridLimit) {
+        while (this.gridQueue.length > 0) {
+          const cand = this.gridQueue.shift();
+          if (cand.p > this.safeMaxP || cand.d > this.safeMaxD) continue;
+          const k = paramKey(cand.p, cand.i, cand.d, cand.f);
+          if (!this.triedKeys.has(k)) {
+            return { p: cand.p, i: cand.i, d: cand.d, f: cand.f, stage: "3.鄰域探索", reason: "安全鄰域掃描" };
+          }
+        }
+      }
+      this.phase = "REFINE";
+    }
+
+    // PHASE: REFINE (Self-judging multi-seed adaptive diagnostic + micro-search)
+    const prog = (this.trials.length - this.gridLimit) / Math.max(1, this.exploreBudget - this.gridLimit);
+    const minScale = prog < 0.25 ? 0 : (prog < 0.55 ? 1 : (prog < 0.80 ? 2 : 3));
+    if (this.scaleIdx < minScale) {
+      this.scaleIdx = minScale;
+      this.scaleStagnant = 0;
+    }
+    const sc = this.stepScales[Math.min(this.scaleIdx, this.stepScales.length - 1)];
+    this.phaseLabel = `4.${sc.name}`;
+
+    const topSeeds = this.getTopDistinct(6);
+    const base = topSeeds.length > 0 ? topSeeds[this.seedCursor % topSeeds.length] : this.best;
+    this.seedCursor++;
+
+    const proposals = [];
+    const addProp = (p, i, d, f, reason) => {
+      const c = this.clampParams(Math.max(0.02, p), i, d, f);
+      if (!this.triedKeys.has(paramKey(c.p, c.i, c.d, c.f))) {
+        proposals.push({ ...c, reason });
+      }
+    };
+
+    if (base) {
+      if (base.ssStd > PERFECT.maxStdDeg * 0.85) {
+        addProp(base.p, base.i, base.d - sc.d, base.f, `抖動(${base.ssStd.toFixed(2)}°)→降D`);
+        addProp(base.p, base.i, base.d, base.f - sc.f, `抖動(${base.ssStd.toFixed(2)}°)→降F`);
+        addProp(base.p - sc.p, base.i, base.d, base.f, `抖動(${base.ssStd.toFixed(2)}°)→降P`);
+      }
+      if (base.overshootDeg > PERFECT.maxOvershootDeg * 0.85 || base.oscCount > 0) {
+        addProp(base.p, base.i, base.d + sc.d, base.f, `超調(${base.overshootDeg.toFixed(1)}°)→升D`);
+        addProp(base.p - sc.p, base.i, base.d, base.f, `超調(${base.overshootDeg.toFixed(1)}°)→降P`);
+        addProp(base.p - sc.p, base.i, base.d + sc.d, base.f, `超調→降P升D`);
+      }
+      if (base.rise90 > PERFECT.worstRise90Sec * 0.85 || base.settleTime > PERFECT.worstSettleSec * 0.85) {
+        addProp(base.p + sc.p, base.i, base.d, base.f, `偏慢(${base.settleTime.toFixed(2)}s)→升P`);
+        addProp(base.p + sc.p, base.i, base.d + sc.d, base.f, `提速防衝→升P升D`);
+        addProp(base.p, base.i, base.d - sc.d, base.f, `減阻尼提速→降D`);
+      }
+      if (base.absSsErr > PERFECT.maxSsErrDeg * 0.80) {
+        addProp(base.p, base.i, base.d, base.f + sc.f, `靜差(${base.absSsErr.toFixed(1)}°)→升F`);
+        addProp(base.p + sc.p, base.i, base.d, base.f + sc.f, `消靜差→升P升F`);
+        addProp(base.p, base.i + sc.i, base.d, base.f, `消靜差→升I`);
+      }
+
+      const dirs = [
+        [+1, 0,  0,  0, "+P"], [-1, 0,  0,  0, "-P"],
+        [ 0, 0, +1,  0, "+D"], [ 0, 0, -1,  0, "-D"],
+        [ 0, 0,  0, +1, "+F"], [ 0, 0,  0, -1, "-F"],
+        [ 0,+1,  0,  0, "+I"], [ 0,-1,  0,  0, "-I"],
+        [+1, 0, +1,  0, "+P+D"], [-1, 0, -1,  0, "-P-D"],
+        [+1, 0, -1,  0, "+P-D"], [-1, 0, +1,  0, "-P+D"],
+        [+1, 0,  0, +1, "+P+F"], [-1, 0,  0, -1, "-P-F"],
+        [ 0, 0, +1, +1, "+D+F"], [ 0, 0, -1, +1, "-D+F"]
+      ];
+      for (const [sp, si, sd, sf, lbl] of dirs) {
+        addProp(base.p + sp * sc.p, base.i + si * sc.i, base.d + sd * sc.d, base.f + sf * sc.f, `微調 ${lbl}`);
+      }
+
+      if (proposals.length === 0) {
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const jp = (Math.floor(Math.random() * 5) - 2) * sc.p;
+          const jd = (Math.floor(Math.random() * 5) - 2) * sc.d;
+          const jf = (Math.floor(Math.random() * 5) - 2) * sc.f;
+          const ji = Math.random() < 0.25 ? (Math.floor(Math.random() * 3) - 1) * sc.i : 0;
+          addProp(base.p + jp, base.i + ji, base.d + jd, base.f + jf, "多軸微擾");
+          if (proposals.length >= 2) break;
+        }
+      }
+    }
+
+    if (proposals.length === 0) {
+      const ref = this.best || { p: 0.30, i: 0, d: 0.006, f: this.anchorF };
+      const c = this.clampParams(
+        Math.max(0.04, ref.p + (Math.random() - 0.5) * 0.08),
+        ref.i + (Math.random() < 0.2 ? 0.002 : 0),
+        ref.d + (Math.random() - 0.5) * 0.004,
+        ref.f + (Math.random() - 0.5) * 0.010
+      );
+      proposals.push({ ...c, reason: "全域微擾" });
+    }
+
+    return { ...proposals[0], stage: `4.${sc.name}` };
+  }
+
+  recordResult(cand, m) {
+    this.triedKeys.add(paramKey(cand.p, cand.i, cand.d, cand.f));
+
+    // Dynamic per-pod safety ceiling learning
+    if (m.overshootDeg > 15.0 || m.oscCount >= 4) {
+      this.safeMaxP = Math.min(this.safeMaxP, roundN(Math.max(0.15, cand.p - 0.02), 3));
+    }
+    if (m.ssStd > 2.4 && cand.d > 0.004) {
+      this.safeMaxD = Math.min(this.safeMaxD, roundN(Math.max(0.003, cand.d - 0.001), 4));
+    }
+
+    const prevBestScore = this.best ? this.best.score : Infinity;
+    const improved = m.score < prevBestScore - 0.05;
+    let note = cand.reason || "";
+
+    // Phase transitions driven by this pod's own response
+    if (this.phase === "RAMP_P") {
+      if (m.overshootDeg > 10.0 || m.oscCount >= 3 || m.ssStd > 2.0) {
+        note = "超調過大 → 鎖上限轉入D";
+        this.anchorP = roundN(Math.max(0.08, cand.p - this.rampStepP * 0.5), 3);
+        this.phase = "RAMP_D";
+        this.rampIter = 0;
+        this.curD = 0.0;
+        this.bestDScore = Math.min(prevBestScore, m.score);
+      } else if (m.overshootDeg >= 3.2 || m.oscCount >= 2 || (m.rise90 <= 0.28 && m.settleTime <= 0.48)) {
+        note = "臨界響應 → 進入D阻尼";
+        this.anchorP = cand.p;
+        this.phase = "RAMP_D";
+        this.rampIter = 0;
+        this.curD = 0.0;
+        this.bestDScore = Math.min(prevBestScore, m.score);
+      } else {
+        note = m.rise90 >= 9 ? "推力不足→續加P" : `偏慢(${m.rise90.toFixed(2)}s)→續加P`;
+      }
+    } else if (this.phase === "RAMP_D") {
+      if (m.ssStd > 1.4) {
+        note = `抖動升高(${m.ssStd.toFixed(2)}°)→結束漸增D`;
+        this.anchorD = this.best ? this.best.d : Math.max(0, cand.d - this.rampStepD);
+        this.buildGridQueue();
+        this.phase = "GRID";
+      } else if (m.score < this.bestDScore - 0.2) {
+        this.bestDScore = m.score;
+        this.dWorse = 0;
+        note = "阻尼改善→續加D";
+      } else {
+        this.dWorse++;
+        note = `改善趨緩(${this.dWorse}/3)`;
+        if (this.dWorse >= 3) {
+          this.anchorD = this.best ? this.best.d : cand.d;
+          this.buildGridQueue();
+          this.phase = "GRID";
+        }
+      }
+    } else if (this.phase === "GRID") {
+      note = improved ? "刷新最佳 ★" : (m.isPerfect ? "達完美" : "鄰域掃描");
+    } else if (this.phase === "REFINE") {
+      if (improved) {
+        this.scaleStagnant = 0;
+        note = `${cand.reason} → 新最佳 ★`;
+      } else {
+        this.scaleStagnant++;
+        note = `${cand.reason} → 回退`;
+        if (this.scaleStagnant >= 40 && this.scaleIdx < this.stepScales.length - 1) {
+          this.scaleIdx++;
+          this.scaleStagnant = 0;
+        }
+      }
+    }
+
+    const row = {
+      idx: this.trials.length + 1,
+      pod: this.label,
+      stage: cand.stage,
+      p: cand.p, i: cand.i, d: cand.d, f: cand.f,
+      ...m,
+      note
+    };
+    this.trials.push(row);
+    if (row.isPerfect) this.perfectCount++;
+    if (!this.best || row.score < this.best.score) {
+      this.best = row;
+    }
+    return { row, improved };
+  }
 }
 
 // ===================== RESULTS TABLE =====================
-function addTrialRow(stage, p, i, d, f, agg, note) {
-  const item = {
-    idx: trialResults.length + 1,
-    stage, p, i, d, f,
-    ...agg,
-    note
-  };
-  trialResults.push(item);
+function setTablePod(idx) {
+  tablePodIdx = idx;
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`podTab${i}`).classList.toggle("active", i === idx);
+  }
   renderResultsTable();
-  return item;
+}
+
+function setTableView(view) {
+  tableView = view;
+  document.getElementById("tabLatest").classList.toggle("active", view === "latest");
+  document.getElementById("tabTop").classList.toggle("active", view === "top");
+  renderResultsTable();
 }
 
 function renderResultsTable() {
   const tbody = document.getElementById("resultsBody");
   tbody.innerHTML = "";
-  for (const t of trialResults) {
+  const opt = podOptimizers[tablePodIdx];
+  if (!opt || opt.trials.length === 0) return;
+
+  let list;
+  if (tableView === "top") {
+    list = opt.trials.slice().sort((a, b) => a.score - b.score).slice(0, 25);
+  } else {
+    list = opt.trials.slice(-50).reverse();
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const t of list) {
     const tr = document.createElement("tr");
-    if (bestResult && t === bestResult) {
+    if (opt.best && t === opt.best) {
       tr.className = t.isPerfect ? "perfect-row" : "best-row";
     }
     tr.innerHTML = `
@@ -1076,19 +1664,27 @@ function renderResultsTable() {
       <td>${t.i.toFixed(3)}</td>
       <td>${t.d.toFixed(4)}</td>
       <td>${t.f.toFixed(3)}</td>
-      <td>${t.worstRise90 < 9 ? t.worstRise90.toFixed(2) + "s" : "--"}</td>
-      <td>${t.maxOvershoot.toFixed(1)}°</td>
-      <td>${t.worstSettle.toFixed(2)}s</td>
-      <td>${t.maxSsErr.toFixed(1)}°</td>
-      <td>${t.maxStd.toFixed(2)}°</td>
+      <td>${t.rise90 < 9 ? t.rise90.toFixed(2) + "s" : "--"}</td>
+      <td>${t.overshootDeg.toFixed(1)}°</td>
+      <td>${t.settleTime.toFixed(2)}s</td>
+      <td>${t.absSsErr.toFixed(1)}°</td>
+      <td>${t.ssStd.toFixed(2)}°</td>
       <td style="text-align:left; font-size:11.5px;">${t.note}</td>
       <td>${t.score.toFixed(1)}${t.isPerfect ? " ★" : ""}</td>
     `;
-    tbody.appendChild(tr);
+    frag.appendChild(tr);
   }
+  tbody.appendChild(frag);
 }
 
-// ===================== SELF-JUDGING ADAPTIVE AUTO-TUNER ENGINE =====================
+// ===================== MAIN 4-POD INDEPENDENT AUTO-TUNER =====================
+function requestEarlyFinish() {
+  if (!tuningRunning) return;
+  finishEarlyRequested = true;
+  document.getElementById("btnFinishEarly").disabled = true;
+  log("收到「提前結算」指令：完成當前組後將立即進行各輪 Top 候選雙向複驗並輸出結論。", "warn");
+}
+
 async function startAutoTune() {
   if (tuningRunning) return;
   if (!connected && !simMode) {
@@ -1096,62 +1692,89 @@ async function startAutoTune() {
     return;
   }
 
+  targetTrials = getConfiguredTrialCount();
+  const verifyTopK = targetTrials >= 100 ? 5 : (targetTrials >= 50 ? 3 : 2);
+  const verifyReps = targetTrials >= 50 ? 4 : 2;
+  const verifySteps = verifyTopK * verifyReps;
+  const exploreBudget = Math.max(8, targetTrials - verifySteps);
+
   const opModeName = document.getElementById("opModeSelect").value;
   const autoOpMode = document.getElementById("chkAutoOpMode").checked;
 
   tuningRunning = true;
   abortRequested = false;
-  bestResult = null;
-  trialResults = [];
-  stepToggleHigh = false;
-  renderResultsTable();
+  finishEarlyRequested = false;
+  completedSteps = 0;
+  podChampions = [null, null, null, null];
+  podOptimizers = [null, null, null, null];
+  tuneStartWallMs = performance.now();
+
+  setTableView("latest");
   document.getElementById("resultBanner").classList.remove("show");
   document.getElementById("btnStart").disabled = true;
+  document.getElementById("trialCountInput").disabled = true;
+  const btnEarly = document.getElementById("btnFinishEarly");
+  btnEarly.style.display = "inline-flex";
+  btnEarly.disabled = false;
+
+  const maybeCooldown = async () => {
+    if (simMode) return;
+    if (completedSteps > 0 && completedSteps % COOLDOWN_EVERY === 0 && completedSteps < targetTrials) {
+      log(`已完成 ${completedSteps} 組：自動停頓 ${COOLDOWN_SEC} 秒讓 4 顆轉向伺服散熱...`, "info");
+      setStage(`散熱保護中（已完成 ${completedSteps} / ${targetTrials} 組，暫停 ${COOLDOWN_SEC}s）...`, completedSteps);
+      setFields({ outputEnabled: false, openLoopTest: false, openLoopPower: 0 });
+      await sleep(COOLDOWN_SEC * 1000);
+      setFields({ outputEnabled: true });
+    }
+  };
 
   try {
-    log("========== 開始 Swerve 4 輪同步全自動 PIDF 調參（從 0 起步） ==========", "info");
-    setStage("初始化：4 輪同步模式，PIDF 全部歸零 (0, 0, 0, 0)...", 4);
+    log(`========== 開始 4 輪獨立 PIDF 全自動調參（每輪 ${targetTrials} 組，共 ${targetTrials * 4} 次模組評估，統一從 0 起步） ==========`, "info");
+    setStage("初始化：啟用 4 輪獨立 PIDF 模式，全部歸零 (0, 0, 0, 0)...", 0);
 
     if (autoOpMode) {
       sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "initOpMode", data: opModeName });
-      await sleep(1000);
+      await sleep(isFastSimActive() ? 80 : 1000);
       sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "startActiveOpMode", data: "" });
-      await sleep(400);
+      await sleep(isFastSimActive() ? 40 : 400);
     }
 
-    // Strictly start everything from 0, ALL 4 pods synchronized (podIndex = 4)
-    setFields({
-      podIndex: 4,
-      autoOscillate: false,
-      outputEnabled: true,
-      openLoopTest: false,
-      openLoopPower: 0,
-      kP: 0, kI: 0, kD: 0, kF: 0,
-      targetDeg: 0
-    });
-    await sleep(300);
+    const zeroPods = [
+      { p: 0, i: 0, d: 0, f: 0 },
+      { p: 0, i: 0, d: 0, f: 0 },
+      { p: 0, i: 0, d: 0, f: 0 },
+      { p: 0, i: 0, d: 0, f: 0 }
+    ];
+    setFields(buildPerPodFieldMap(zeroPods, {
+      autoOscillate: false, outputEnabled: true, openLoopTest: false, openLoopPower: 0, targetDeg: 0
+    }));
 
-    // ---- PHASE 0: Telemetry check ----
-    setStage("階段 0/4：檢查 4 輪遙測連線 (LF / RF / LB / RB)...", 8);
-    const sCheck = await collectSamples(0.6);
-    if (sCheck.length < 4) {
-      throw new Error("未收到 4 輪 Panels Telemetry（lf_deg / rf_deg / lb_deg / rb_deg），請確認已啟動 3. Swerve Turn PIDF Tuner！");
+    if (!isFastSimActive()) {
+      await sleep(300);
+      const sCheck = await collectSamplesFixed(0.5);
+      if (sCheck.length < 4) {
+        throw new Error("未收到 4 輪 Panels Telemetry（lf_deg / rf_deg / lb_deg / rb_deg），請確認已啟動 3. SwervePID調適！");
+      }
+      log(`4 輪遙測連線正常（約 ${Math.round(sCheck.length / 0.5)} Hz）。`, "ok");
     }
-    log(`4 輪遙測連線正常（收到 ${sCheck.length} 筆，約 ${Math.round(sCheck.length / 0.6)} Hz）。`, "ok");
 
-    // ---- PHASE 1: Open-loop gentle ramp from 0 to find static friction kF ----
-    setStage("階段 1/4：從 0 緩慢爬坡量測 4 輪靜摩擦前饋 kF...", 14);
-    setDecision("<strong>階段 1 — 靜摩擦辨識：</strong>從功率 0.000 起每次 +0.005 緩慢增加，偵測 4 顆 Pod 開始轉動的臨界點。");
+    // ---- PHASE 1: Open-loop gentle ramp from 0 to detect EACH pod's own static friction kF ----
+    setStage("階段 1/5：從 0 緩慢爬坡獨立辨識 4 輪各自的靜摩擦 kF...", 0);
+    setDecision("<strong>階段 1 — 獨立靜摩擦辨識：</strong>從功率 0.000 每次 +0.005 爬坡，為 LF / RF / LB / RB 各自量測啟動點與起始 kF。");
 
-    const baseAngles = latestState.pods.slice();
+    const baseAngles = isFastSimActive() ? simPods.map(x => x.deg) : latestState.pods.slice();
     const breakaway = [null, null, null, null];
     setFields({ openLoopTest: true, openLoopPower: 0, outputEnabled: true, podIndex: 4 });
-    await sleep(150);
 
     for (let pwr = 0.005; pwr <= 0.120; pwr = roundN(pwr + 0.005, 4)) {
       setFields({ openLoopPower: pwr });
-      await sleep(260);
-      const cur = latestState.pods;
+      if (isFastSimActive()) {
+        for (let k = 0; k < 12; k++) stepSimPhysics(0.02);
+        await yieldFrame(2);
+      } else {
+        await sleep(240);
+      }
+      const cur = isFastSimActive() ? simPods.map(x => x.deg) : latestState.pods;
       for (let i = 0; i < 4; i++) {
         if (breakaway[i] === null) {
           const moved = Math.abs(normAxisErrDeg(cur[i] - baseAngles[i]));
@@ -1165,341 +1788,203 @@ async function startAutoTune() {
     }
 
     setFields({ openLoopPower: 0, openLoopTest: false });
-    await sleep(250);
+    if (!isFastSimActive()) await sleep(200);
 
-    const detectedBreaks = breakaway.filter(v => v !== null);
-    let curF = 0;
-    if (detectedBreaks.length > 0) {
-      // Conservative 70% of minimum breakaway so NO pod buzzes
-      const minBrk = Math.min(...detectedBreaks);
-      curF = roundN(clamp(minBrk * 0.70, 0.004, 0.035), 3);
-      log(`==> 4 輪靜摩擦 [${breakaway.map(v => v ? v.toFixed(3) : "--").join(", ")}]，起始前饋 kF = ${curF.toFixed(3)}`, "ok");
-    } else {
-      curF = 0.005;
-      log("爬坡至 0.120 未偵測到明顯移動，暫設保守起始 kF = 0.005 進入閉迴路測試。", "warn");
+    // Initialize 4 completely independent PodOptimizers (each with its OWN starting kF!)
+    const initFList = [];
+    for (let i = 0; i < 4; i++) {
+      const f0 = breakaway[i] !== null
+        ? roundN(clamp(breakaway[i] * 0.72, 0.004, 0.035), 3)
+        : 0.005;
+      initFList.push(f0);
+      podOptimizers[i] = new PodOptimizer(i, f0, exploreBudget);
     }
+    log(`==> 階段 1 完成：各輪獨立起始 kF = LF:${initFList[0].toFixed(3)}, RF:${initFList[1].toFixed(3)}, LB:${initFList[2].toFixed(3)}, RB:${initFList[3].toFixed(3)}`, "ok");
 
-    let curP = 0.0;
-    let curI = 0.0;
-    let curD = 0.0;
+    // ---- PHASES 2–4: 4-Pod Parallel Independent Exploration & Self-Judging Refinement ----
+    for (let step = 0; step < exploreBudget && !finishEarlyRequested; step++) {
+      const cands = podOptimizers.map(opt => opt.nextCandidate());
+      const { perPod } = await runSynchronizedStep(cands);
+      completedSteps++;
 
-    // Helper to update global best
-    const recordAndTrackBest = (stage, p, i, d, f, agg, note) => {
-      const row = addTrialRow(stage, p, i, d, f, agg, note);
-      if (!bestResult || row.score < bestResult.score) {
-        bestResult = row;
+      const improvedPods = [];
+      for (let i = 0; i < 4; i++) {
+        const { row, improved } = podOptimizers[i].recordResult(cands[i], perPod[i]);
+        if (improved && completedSteps > 20) {
+          improvedPods.push(`${POD_LABELS[i]}(${row.score.toFixed(1)})`);
+        }
+      }
+
+      if (improvedPods.length > 0 && (!isFastSimActive() || completedSteps % 5 === 0)) {
+        log(`[#${completedSteps}/${targetTrials}] 刷新最佳：${improvedPods.join(", ")}`, "ok");
+      }
+
+      updatePodCardsHud();
+      if (!isFastSimActive() || completedSteps % 4 === 0 || completedSteps >= exploreBudget - 5) {
         renderResultsTable();
       }
-      return row;
-    };
+      setStage(
+        `[${completedSteps}/${targetTrials}] 4輪獨立尋優 · LF:${podOptimizers[0].phaseLabel} RF:${podOptimizers[1].phaseLabel} LB:${podOptimizers[2].phaseLabel} RB:${podOptimizers[3].phaseLabel}`,
+        completedSteps
+      );
 
-    // ---- PHASE 2: Gentle progressive kP ramp from 0 ----
-    setStage("階段 2/4：kP 由 0 小幅度遞增（4 輪同步階躍）...", 28);
-    let stepP = 0.04;
-    let pStagnate = 0;
-
-    // First align all 4 pods roughly to 0° once kP starts moving
-    for (let iter = 0; iter < 18; iter++) {
-      curP = roundN(curP + stepP, 3);
-      if (curP > 0.90) break;
-
-      const pct = 28 + Math.min(24, Math.round((iter / 14) * 24));
-      setStage(`階段 2/4：緩步拉高 kP=${curP.toFixed(3)}（4 輪同步測試）...`, pct);
-
-      const agg = await runFourPodStep(curP, curI, curD, curF, 1.35);
-
-      let note = "";
-      let stopPhase2 = false;
-
-      if (agg.maxOvershoot > 10.0 || agg.maxOsc >= 3 || agg.maxStd > 2.2) {
-        note = "超調/震盪過大 → 回退並轉入 D 阻尼";
-        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
-        log(`kP=${curP.toFixed(3)} 出現較大超調(${agg.maxOvershoot.toFixed(1)}°)/震盪(${agg.maxOsc})，小幅退回並進入階段 3 調 D。`, "warn");
-        curP = roundN(Math.max(0.04, curP - stepP * 0.5), 3);
-        stopPhase2 = true;
-      } else if (agg.maxOvershoot >= 3.2 || agg.maxOsc >= 2) {
-        note = "出現臨界超調 → 進入 D 阻尼抑制";
-        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
-        setDecision(`<strong>階段 2 完成：</strong>kP=${curP.toFixed(3)} 時 4 輪響應快速且開始出現輕微超調 (${agg.maxOvershoot.toFixed(1)}°)，轉入階段 3 從 0 緩慢加入 kD 抑制超調。`);
-        log(`kP=${curP.toFixed(3)} 達到臨界響應 (t90=${agg.worstRise90.toFixed(2)}s, OS=${agg.maxOvershoot.toFixed(1)}°)，進入階段 3。`, "ok");
-        stopPhase2 = true;
-      } else if (agg.isPerfect) {
-        note = "4輪已達完美門檻！";
-        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
-        log(`kP=${curP.toFixed(3)} 已提前達成完美指標！進入複驗與細調。`, "ok");
-        stopPhase2 = true;
-      } else if (agg.worstRise90 <= 0.30 && agg.worstSettle <= 0.50 && agg.maxFinalErr < 4.0) {
-        note = "響應已夠快 → 進入 D/細調";
-        recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
-        log(`kP=${curP.toFixed(3)} 上升時間已夠快 (${agg.worstRise90.toFixed(2)}s)，停止盲目加大 P，進入階段 3。`, "ok");
-        stopPhase2 = true;
-      } else {
-        note = agg.worstRise90 >= 9
-          ? `推力不足(未達位) → 續加 P (+${stepP.toFixed(2)})`
-          : `偏慢無超調(t90=${agg.worstRise90.toFixed(2)}s) → 續加 P (+${stepP.toFixed(2)})`;
-        const row = recordAndTrackBest("2.漸增P", curP, curI, curD, curF, agg, note);
-        setDecision(`<strong>自動判斷：</strong>目前 kP=${curP.toFixed(3)}，最慢 t90=${agg.worstRise90 < 9 ? agg.worstRise90.toFixed(2) + "s" : "未到位"}、最大超調 ${agg.maxOvershoot.toFixed(1)}° → 持續小幅度拉高 kP (+${stepP.toFixed(2)})。`);
-        log(`kP=${curP.toFixed(3)} | t90=${agg.worstRise90 < 9 ? agg.worstRise90.toFixed(2) : "--"}s | OS=${agg.maxOvershoot.toFixed(1)}° | settle=${agg.worstSettle.toFixed(2)}s | ssErr=${agg.maxSsErr.toFixed(1)}° | score=${row.score.toFixed(1)}`);
-
-        if (bestResult && row.score > bestResult.score + 6 && curP >= 0.25) {
-          pStagnate++;
-          if (pStagnate >= 2) {
-            curP = bestResult.p;
-            stopPhase2 = true;
-          }
-        } else {
-          pStagnate = 0;
-        }
+      if (completedSteps % 15 === 0 || completedSteps === 1) {
+        const summary = podOptimizers.map(o =>
+          `${o.label}(${o.best ? o.best.score.toFixed(1) : "--"})`
+        ).join(" | ");
+        setDecision(`<strong>4 輪獨立同步尋優 (${completedSteps}/${exploreBudget})：</strong>各輪最佳分 ${summary}，每輪各自依超調／抖動／靜差／收斂自動微調專屬 PIDF。`);
       }
 
-      if (stopPhase2) break;
+      await maybeCooldown();
     }
 
-    // ---- PHASE 3: Gentle progressive kD ramp from 0 ----
-    if (!bestResult || !bestResult.isPerfect) {
-      setStage("階段 3/4：kD 由 0 小幅度遞增抑制超調...", 55);
-      let stepD = 0.0015;
-      let dWorseStreak = 0;
-      let bestPhase3D = 0.0;
-      let bestPhase3Score = bestResult ? bestResult.score : Infinity;
-      curD = 0.0;
+    // ---- PHASE 5: Final Statistical Double-Direction Verification per Pod ----
+    const topPerPod = podOptimizers.map(opt => {
+      const list = opt.getTopDistinct(verifyTopK);
+      // Ensure at least 1 candidate even if early finish happened very early
+      while (list.length < verifyTopK && list.length > 0) list.push(list[0]);
+      return list;
+    });
 
-      for (let iter = 0; iter < 14; iter++) {
-        curD = roundN(curD + stepD, 4);
-        if (curD > 0.025) break;
+    const actualVerifyK = Math.min(...topPerPod.map(l => l.length));
+    log(`========== 進入最終複驗：4 輪各自對前 Top ${actualVerifyK} 候選做 ${verifyReps} 次正反雙向實測 ==========`, "info");
+    setDecision(`<strong>階段 5 — 4 輪獨立統計複驗：</strong>每顆 Pod 各自對前 ${actualVerifyK} 名候選做 ${verifyReps} 次雙向實測，選出最穩定冠軍！`);
 
-        const pct = 55 + Math.min(20, Math.round((iter / 12) * 20));
-        setStage(`階段 3/4：緩步拉高 kD=${curD.toFixed(4)}（kP=${curP.toFixed(3)}）...`, pct);
+    const curVerifyPods = isFastSimActive() ? simPods.map(x => x.deg) : latestState.pods;
+    const dist0  = curVerifyPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(0.0 - deg)), 0) / 4;
+    const dist70 = curVerifyPods.reduce((s, deg) => s + Math.abs(normAxisErrDeg(STEP_ANGLE_DEG - deg)), 0) / 4;
+    let nextVerifyDir = (dist70 >= dist0) ? STEP_ANGLE_DEG : 0.0;
 
-        const agg = await runFourPodStep(curP, curI, curD, curF, 1.35);
+    const verifyStats = [[], [], [], []];
+    for (let cIdx = 0; cIdx < actualVerifyK; cIdx++) {
+      const podRuns = [[], [], [], []];
+      const cands = [0, 1, 2, 3].map(i => ({
+        p: topPerPod[i][cIdx].p,
+        i: topPerPod[i][cIdx].i,
+        d: topPerPod[i][cIdx].d,
+        f: topPerPod[i][cIdx].f,
+        stage: `5.複驗T${cIdx + 1}`,
+        reason: `Top${cIdx + 1}複驗`
+      }));
 
-        let note = "";
-        let stopPhase3 = false;
+      for (let rep = 0; rep < verifyReps; rep++) {
+        const forcedDir = nextVerifyDir;
+        nextVerifyDir = (nextVerifyDir === 0.0) ? STEP_ANGLE_DEG : 0.0;
 
-        if (agg.maxStd > 1.35) {
-          note = `抖動升高(${agg.maxStd.toFixed(2)}°) → D過大，退回`;
-          recordAndTrackBest("3.漸增D", curP, curI, curD, curF, agg, note);
-          setDecision(`<strong>自動判斷：</strong>kD=${curD.toFixed(4)} 放大類比雜訊導致抖動 (${agg.maxStd.toFixed(2)}°)，自動退回至 kD=${bestPhase3D.toFixed(4)} 並進入精調。`);
-          log(`kD=${curD.toFixed(4)} 導致穩態抖動上升 (${agg.maxStd.toFixed(2)}°)，自動退回 kD=${bestPhase3D.toFixed(4)}。`, "warn");
-          curD = bestPhase3D;
-          stopPhase3 = true;
-        } else {
-          const improved = agg.score < bestPhase3Score - 0.3;
-          if (improved) {
-            bestPhase3Score = agg.score;
-            bestPhase3D = curD;
-            dWorseStreak = 0;
-            note = `阻尼改善(OS=${agg.maxOvershoot.toFixed(1)}°) → 續加 D`;
-          } else {
-            dWorseStreak++;
-            note = `改善停滯(${dWorseStreak}/2) → 準備回退精調`;
-          }
-          const row = recordAndTrackBest("3.漸增D", curP, curI, curD, curF, agg, note);
-          setDecision(`<strong>自動判斷：</strong>kD=${curD.toFixed(4)} → 最大超調 ${agg.maxOvershoot.toFixed(1)}°、最大抖動 ${agg.maxStd.toFixed(2)}°、收斂 ${agg.worstSettle.toFixed(2)}s。`);
-          log(`kD=${curD.toFixed(4)} | OS=${agg.maxOvershoot.toFixed(1)}° | settle=${agg.worstSettle.toFixed(2)}s | std=${agg.maxStd.toFixed(2)}° | score=${row.score.toFixed(1)}`);
+        const { perPod } = await runSynchronizedStep(cands, forcedDir);
+        completedSteps++;
 
-          if (agg.isPerfect || (agg.maxOvershoot <= 1.2 && agg.maxOsc === 0 && !improved)) {
-            curD = bestPhase3D;
-            stopPhase3 = true;
-          } else if (dWorseStreak >= 2) {
-            curD = bestPhase3D;
-            stopPhase3 = true;
-          }
+        for (let i = 0; i < 4; i++) {
+          const opt = podOptimizers[i];
+          opt.phaseLabel = `5.複驗T${cIdx + 1}`;
+          const row = {
+            idx: opt.trials.length + 1,
+            pod: opt.label,
+            stage: `5.複驗T${cIdx + 1}`,
+            p: cands[i].p, i: cands[i].i, d: cands[i].d, f: cands[i].f,
+            ...perPod[i],
+            note: `Top${cIdx + 1} 複驗 ${rep + 1}/${verifyReps} (${forcedDir === 0 ? "回0°" : "+70°"})${perPod[i].isPerfect ? " ★" : ""}`
+          };
+          opt.trials.push(row);
+          if (row.isPerfect) opt.perfectCount++;
+          podRuns[i].push(row);
         }
-        if (stopPhase3) break;
+
+        updatePodCardsHud();
+        setStage(`[${completedSteps}/${targetTrials}] 最終複驗：Top ${cIdx + 1}/${actualVerifyK} 第 ${rep + 1}/${verifyReps} 次 (${forcedDir === 0 ? "0°" : "+70°"})...`, completedSteps);
+        await maybeCooldown();
+      }
+
+      for (let i = 0; i < 4; i++) {
+        const runs = podRuns[i];
+        const avgScore = runs.reduce((s, r) => s + r.score, 0) / runs.length;
+        const worstScore = Math.max(...runs.map(r => r.score));
+        const combinedScore = avgScore * 0.65 + worstScore * 0.35;
+        const passRate = runs.filter(r => r.isPerfect).length;
+        const worstRun = runs.slice().sort((a, b) => b.score - a.score)[0];
+        verifyStats[i].push({
+          p: cands[i].p, i: cands[i].i, d: cands[i].d, f: cands[i].f,
+          avgScore, worstScore, combinedScore, passRate, repRow: worstRun
+        });
       }
     }
 
-    // ---- PHASE 4: Autonomous Closed-Loop Self-Judging Refinement (raise/lower P, D, F, I until Perfect!) ----
-    if (bestResult) {
-      curP = bestResult.p;
-      curI = bestResult.i;
-      curD = bestResult.d;
-      curF = bestResult.f;
+    // Pick independent verified champion for each pod
+    for (let i = 0; i < 4; i++) {
+      verifyStats[i].sort((a, b) => a.combinedScore - b.combinedScore);
+      podChampions[i] = verifyStats[i][0];
+      podOptimizers[i].best = podChampions[i].repRow;
+      podOptimizers[i].phaseLabel = "完成 ★";
+      log(`★ ${POD_LABELS[i]} 冠軍：P=${podChampions[i].p.toFixed(3)}, I=${podChampions[i].i.toFixed(3)}, D=${podChampions[i].d.toFixed(4)}, F=${podChampions[i].f.toFixed(3)} | 均分=${podChampions[i].avgScore.toFixed(1)}, 通過=${podChampions[i].passRate}/${verifyReps}`, "ok");
     }
 
-    const steps = { p: 0.03, d: 0.0012, f: 0.003, i: 0.005 };
-    const minSteps = { p: 0.01, d: 0.0003, f: 0.001, i: 0.002 };
-    const triedKeys = new Set(trialResults.map(t => `${t.p.toFixed(3)}_${t.i.toFixed(3)}_${t.d.toFixed(4)}_${t.f.toFixed(3)}`));
+    // Apply all 4 independent champions & return to 0°
+    setFields(buildPerPodFieldMap(podChampions, { targetDeg: 0 }));
+    updatePodCardsHud();
+    updateCriteriaHudForPods(podChampions.map(c => c.repRow));
+    setTableView("top");
 
-    let noImproveRounds = 0;
-    let verifiedPerfect = false;
+    // Render 4-pod champion summary + copy-paste Java code for SwerveConstants.java
+    const champGrid = document.getElementById("champGrid");
+    champGrid.innerHTML = "";
+    const javaLines = [];
+    let allPerfect = true;
 
-    for (let round = 1; round <= 18; round++) {
-      const pct = 76 + Math.min(20, Math.round((round / 16) * 20));
+    for (let i = 0; i < 4; i++) {
+      const c = podChampions[i];
+      if (c.passRate < verifyReps) allPerfect = false;
+      const div = document.createElement("div");
+      div.className = "champ-item";
+      div.style.setProperty("--pod-color", POD_COLORS[i]);
+      div.innerHTML =
+        `<strong style="color:${POD_COLORS[i]}">${POD_LABELS[i]} (${POD_CONST_NAMES[i]})</strong> · 複驗 ${c.passRate}/${verifyReps} · 均分 ${c.avgScore.toFixed(1)}<br/>` +
+        `P=${c.p.toFixed(3)}  I=${c.i.toFixed(3)}  D=${c.d.toFixed(4)}  F=${c.f.toFixed(3)}<br/>` +
+        `<span style="color:var(--muted)">t90=${c.repRow.rise90.toFixed(2)}s | OS=${c.repRow.overshootDeg.toFixed(1)}° | 收斂=${c.repRow.settleTime.toFixed(2)}s | 靜差=${c.repRow.absSsErr.toFixed(1)}° | 抖動=${c.repRow.ssStd.toFixed(2)}°</span>`;
+      champGrid.appendChild(div);
 
-      // If current best already meets ALL perfect criteria, run double-direction verification!
-      if (bestResult && bestResult.isPerfect) {
-        setStage(`階段 4/4：已達完美指標，執行 4 輪雙向複驗...`, 96);
-        setDecision(`<strong>完美驗證中：</strong>對最佳參數 (P=${bestResult.p.toFixed(3)}, I=${bestResult.i.toFixed(3)}, D=${bestResult.d.toFixed(4)}, F=${bestResult.f.toFixed(3)}) 進行正反雙向複驗，確認穩定無誤。`);
-        const v1 = await runFourPodStep(bestResult.p, bestResult.i, bestResult.d, bestResult.f, 1.35);
-        const v2 = await runFourPodStep(bestResult.p, bestResult.i, bestResult.d, bestResult.f, 1.35);
-        const worstVerify = v1.score >= v2.score ? v1 : v2;
-        addTrialRow("4.雙向複驗", bestResult.p, bestResult.i, bestResult.d, bestResult.f, worstVerify,
-          worstVerify.isPerfect ? "雙向複驗完美通過 ★" : "複驗發現邊緣偏差，繼續微調");
-        if (worstVerify.isPerfect) {
-          verifiedPerfect = true;
-          log(`★ 4 輪雙向複驗完美通過！(OS=${worstVerify.maxOvershoot.toFixed(1)}°, settle=${worstVerify.worstSettle.toFixed(2)}s, ssErr=${worstVerify.maxSsErr.toFixed(1)}°, std=${worstVerify.maxStd.toFixed(2)}°)`, "ok");
-          break;
-        } else {
-          // Update bestResult metrics with realistic verification result and keep refining
-          bestResult = { ...bestResult, ...worstVerify };
-          log(`複驗未完全達標 (OS=${worstVerify.maxOvershoot.toFixed(1)}°, ssErr=${worstVerify.maxSsErr.toFixed(1)}°, std=${worstVerify.maxStd.toFixed(2)}°)，繼續自動微調...`, "warn");
-        }
-      }
-
-      // Diagnose the biggest flaw of current best across all 4 pods & decide raise/lower automatically
-      const b = bestResult;
-      let nextP = b.p, nextI = b.i, nextD = b.d, nextF = b.f;
-      let paramAdjusted = "";
-      let reason = "";
-
-      if (b.maxStd > PERFECT.maxStdDeg) {
-        if (b.d >= minSteps.d) {
-          nextD = roundN(Math.max(0, b.d - steps.d), 4);
-          paramAdjusted = "d";
-          reason = `抖動偏高(${b.maxStd.toFixed(2)}°) → 小幅降低 kD (-${steps.d.toFixed(4)})`;
-        } else if (b.f >= minSteps.f) {
-          nextF = roundN(Math.max(0, b.f - steps.f), 3);
-          paramAdjusted = "f";
-          reason = `穩態抖動(${b.maxStd.toFixed(2)}°) → 小幅降低 kF (-${steps.f.toFixed(3)})`;
-        } else {
-          nextP = roundN(Math.max(0.02, b.p - steps.p), 3);
-          paramAdjusted = "p";
-          reason = `抖動偏高(${b.maxStd.toFixed(2)}°) → 小幅降低 kP (-${steps.p.toFixed(3)})`;
-        }
-      } else if (b.maxOvershoot > PERFECT.maxOvershootDeg || b.maxOsc > PERFECT.maxOscCount) {
-        if (b.maxStd < 0.65 && b.d + steps.d <= 0.025 && !triedKeys.has(`${b.p.toFixed(3)}_${b.i.toFixed(3)}_${roundN(b.d + steps.d, 4).toFixed(4)}_${b.f.toFixed(3)}`)) {
-          nextD = roundN(b.d + steps.d, 4);
-          paramAdjusted = "d";
-          reason = `超調(${b.maxOvershoot.toFixed(1)}°)/震盪(${b.maxOsc}) → 小幅拉高 kD (+${steps.d.toFixed(4)})`;
-        } else {
-          nextP = roundN(Math.max(0.02, b.p - steps.p), 3);
-          paramAdjusted = "p";
-          reason = `超調(${b.maxOvershoot.toFixed(1)}°) → 小幅降低 kP (-${steps.p.toFixed(3)})`;
-        }
-      } else if (b.worstRise90 > PERFECT.worstRise90Sec || b.worstSettle > PERFECT.worstSettleSec) {
-        if (b.maxOvershoot < 1.6 && b.p + steps.p <= 0.90 && !triedKeys.has(`${roundN(b.p + steps.p, 3).toFixed(3)}_${b.i.toFixed(3)}_${b.d.toFixed(4)}_${b.f.toFixed(3)}`)) {
-          nextP = roundN(b.p + steps.p, 3);
-          paramAdjusted = "p";
-          reason = `響應偏慢(t90=${b.worstRise90.toFixed(2)}s, 收斂=${b.worstSettle.toFixed(2)}s) → 小幅拉高 kP (+${steps.p.toFixed(3)})`;
-        } else if (b.d >= minSteps.d) {
-          nextD = roundN(Math.max(0, b.d - steps.d), 4);
-          paramAdjusted = "d";
-          reason = `過阻尼偏慢 → 小幅降低 kD (-${steps.d.toFixed(4)})`;
-        } else {
-          nextF = roundN(Math.min(0.045, b.f + steps.f), 3);
-          paramAdjusted = "f";
-          reason = `末段推力不足 → 小幅拉高 kF (+${steps.f.toFixed(3)})`;
-        }
-      } else if (b.maxSsErr > PERFECT.maxSsErrDeg) {
-        const candF = roundN(Math.min(0.045, b.f + steps.f), 3);
-        const keyF = `${b.p.toFixed(3)}_${b.i.toFixed(3)}_${b.d.toFixed(4)}_${candF.toFixed(3)}`;
-        if (candF > b.f && !triedKeys.has(keyF)) {
-          nextF = candF;
-          paramAdjusted = "f";
-          reason = `靜差偏大(${b.maxSsErr.toFixed(1)}°) → 小幅拉高 kF (+${steps.f.toFixed(3)})`;
-        } else {
-          nextI = roundN(Math.min(0.05, b.i + steps.i), 3);
-          paramAdjusted = "i";
-          reason = `靜差未消(${b.maxSsErr.toFixed(1)}°) → 嘗試微小 kI (+${steps.i.toFixed(3)})`;
-        }
-      } else {
-        break;
-      }
-
-      const candKey = `${nextP.toFixed(3)}_${nextI.toFixed(3)}_${nextD.toFixed(4)}_${nextF.toFixed(3)}`;
-      if (triedKeys.has(candKey)) {
-        // Shrink step size and retry next round
-        steps[paramAdjusted] = Math.max(minSteps[paramAdjusted], roundN(steps[paramAdjusted] * 0.5, 4));
-        noImproveRounds++;
-        if (noImproveRounds >= 4) {
-          log("所有微調方向皆已收斂至最小步長，鎖定全域最佳解。", "info");
-          break;
-        }
-        continue;
-      }
-      triedKeys.add(candKey);
-
-      setStage(`階段 4/4（精調第 ${round} 輪）：${reason}`, pct);
-      setDecision(`<strong>自動診斷（第 ${round} 輪）：</strong>${reason}`);
-
-      const agg = await runFourPodStep(nextP, nextI, nextD, nextF, 1.35);
-      const improved = agg.score < bestResult.score - 0.15;
-
-      const row = addTrialRow(`4.精調#${round}`, nextP, nextI, nextD, nextF, agg,
-        improved ? `${reason} → 採用 ✓` : `${reason} → 回退並縮步長`);
-
-      if (improved) {
-        bestResult = row;
-        noImproveRounds = 0;
-        renderResultsTable();
-        log(`[採用] ${reason} -> score ${row.score.toFixed(1)} (t90=${agg.worstRise90.toFixed(2)}s, OS=${agg.maxOvershoot.toFixed(1)}°, settle=${agg.worstSettle.toFixed(2)}s, ssErr=${agg.maxSsErr.toFixed(1)}°, std=${agg.maxStd.toFixed(2)}°)`, "ok");
-      } else {
-        // Rollback automatically & halve step size for finer precision
-        steps[paramAdjusted] = Math.max(minSteps[paramAdjusted], roundN(steps[paramAdjusted] * 0.5, 4));
-        noImproveRounds++;
-        log(`[回退] ${reason} -> score ${row.score.toFixed(1)} 未優於最佳 ${bestResult.score.toFixed(1)}，縮小 ${paramAdjusted.toUpperCase()} 步長至 ${steps[paramAdjusted]}`, "ai");
-        if (noImproveRounds >= 5) {
-          log("連續 5 輪微調無更佳解，已達此硬體最佳收斂點。", "info");
-          break;
-        }
-      }
+      javaLines.push(
+        `// ${POD_CONST_NAMES[i]} (${POD_LABELS[i]})\n` +
+        `c.turnController.set(Controller.pid(${c.p.toFixed(3)}, ${c.i.toFixed(3)}, ${c.d.toFixed(4)})\n` +
+        `        .plus(Controller.proportionalFeedforward(${c.f.toFixed(3)})));`
+      );
     }
 
-    // ---- FINALIZE & OUTPUT ----
-    if (!bestResult) throw new Error("未能取得有效測試數據。");
-
-    // Return all 4 pods smoothly to 0° with best parameters
-    setFields({ kP: bestResult.p, kI: bestResult.i, kD: bestResult.d, kF: bestResult.f, targetDeg: 0 });
-    updateCriteriaHud(bestResult);
-    renderResultsTable();
-
-    const javaSnippet =
-      `c.turnController.set(Controller.pid(${bestResult.p.toFixed(3)}, ${bestResult.i.toFixed(3)}, ${bestResult.d.toFixed(4)})\n` +
-      `        .plus(Controller.proportionalFeedforward(${bestResult.f.toFixed(3)})));`;
-
-    document.getElementById("javaCode").textContent = javaSnippet;
-    document.getElementById("resultTitle").textContent = verifiedPerfect
-      ? "★ 4 輪同步自動調參完美達標！最佳 Swerve PIDF 參數："
-      : "✓ 4 輪同步自動調參收斂完成！最佳 Swerve PIDF 參數：";
-    document.getElementById("bestSummary").textContent =
-      `4 輪最差指標：上升 t90=${bestResult.worstRise90.toFixed(2)}s ｜ 超調 ${bestResult.maxOvershoot.toFixed(1)}° ｜ 收斂 ${bestResult.worstSettle.toFixed(2)}s ｜ 靜差 ${bestResult.maxSsErr.toFixed(1)}° ｜ 抖動 ${bestResult.maxStd.toFixed(2)}° ｜ 總評分 ${bestResult.score.toFixed(1)}`;
+    document.getElementById("javaCode").textContent = javaLines.join("\n\n");
+    document.getElementById("resultTitle").textContent = allPerfect
+      ? `★ 完成 ${completedSteps} 組（4 輪共 ${completedSteps * 4} 次評估）！全部 4 輪雙向複驗完美達標：`
+      : `✓ 完成 ${completedSteps} 組（4 輪共 ${completedSteps * 4} 次評估）！4 輪獨立最佳 Swerve PIDF 結論：`;
     document.getElementById("resultBanner").classList.add("show");
 
-    setStage(
-      `調參完成！最佳參數：kP=${bestResult.p.toFixed(3)}, kI=${bestResult.i.toFixed(3)}, kD=${bestResult.d.toFixed(4)}, kF=${bestResult.f.toFixed(3)}`,
-      100
-    );
-    setDecision(
-      `<strong>調參完成：</strong>已將 4 顆 Pod 的最佳參數套用至 Panels，請點上方「複製 SwerveConstants 程式碼」貼回 <code>SwerveConstants.java</code> 四顆 Pod 設定中。`
-    );
-    log(`========== 完成！P=${bestResult.p.toFixed(3)}, I=${bestResult.i.toFixed(3)}, D=${bestResult.d.toFixed(4)}, F=${bestResult.f.toFixed(3)} ==========`, "ok");
+    setStage(`全部完成！已完成 ${completedSteps} 組 4 輪獨立尋優與複驗，已產出 4 組專屬 PIDF。`, completedSteps);
+    setDecision(`<strong>4 輪獨立調參完成：</strong>LF / RF / LB / RB 已各自套用最佳 PIDF 參數，請點上方按鈕複製程式碼分別貼入 <code>SwerveConstants.java</code> 對應的 4 顆 Pod 設定中。`);
 
     if (window.FTCToast) {
-      FTCToast.show(verifiedPerfect ? "4 輪同步調參完美達標！" : "4 輪同步調參完成！", "ok");
+      FTCToast.show(`完成 ${completedSteps} 組 4 輪獨立調參！`, "ok");
     }
 
   } catch (err) {
     if (err.message === "ABORTED") {
-      setStage("已由使用者緊急停止。", 0);
+      setStage("已由使用者緊急停止。", completedSteps);
       log("自動調參已緊急中止。", "warn");
     } else {
-      setStage("調參中斷：" + err.message, 0);
+      setStage("調參中斷：" + err.message, completedSteps);
       log("錯誤：" + err.message, "err");
     }
   } finally {
     try {
       setFields({ openLoopTest: false, openLoopPower: 0 });
-      if (bestResult) {
-        setFields({ kP: bestResult.p, kI: bestResult.i, kD: bestResult.d, kF: bestResult.f, targetDeg: 0 });
+      if (podChampions.every(c => c !== null)) {
+        setFields(buildPerPodFieldMap(podChampions, { targetDeg: 0 }));
       }
     } catch {}
     if (autoOpMode && abortRequested) {
       try { sendWs({ pluginID: "com.bylazar.opmodecontrol", messageID: "stopActiveOpMode", data: "" }); } catch {}
     }
     tuningRunning = false;
+    finishEarlyRequested = false;
     document.getElementById("btnStart").disabled = !(connected || simMode);
+    document.getElementById("trialCountInput").disabled = false;
+    document.getElementById("btnFinishEarly").style.display = "none";
   }
 }
 
@@ -1515,7 +2000,7 @@ function manualStepTest(deg) {
   if (!connected && !simMode) { FTCToast.show("請先連線 Panels 或開啟離線模擬預覽", "warn"); return; }
   if (tuningRunning) { FTCToast.show("自動調參執行中，請稍候或按 ESC 中止", "warn"); return; }
   try {
-    setFields({ podIndex: 4, openLoopTest: false, outputEnabled: true, targetDeg: deg });
+    setFields({ podIndex: 4, perPodPidf: true, openLoopTest: false, outputEnabled: true, targetDeg: deg });
     log(`4 輪同步指向 ${deg}°`, "info");
   } catch (e) {
     FTCToast.show(e.message, "err");
@@ -1523,11 +2008,12 @@ function manualStepTest(deg) {
 }
 
 function applyBestToPanels() {
-  if (!bestResult) { FTCToast.show("尚無最佳參數紀錄", "warn"); return; }
+  const bests = [0, 1, 2, 3].map(i => podChampions[i] || (podOptimizers[i] ? podOptimizers[i].best : null));
+  if (bests.some(b => !b)) { FTCToast.show("尚無完整的 4 輪最佳參數紀錄", "warn"); return; }
   try {
-    setFields({ podIndex: 4, kP: bestResult.p, kI: bestResult.i, kD: bestResult.d, kF: bestResult.f });
-    FTCToast.show("已將最佳 PIDF 套用到 Panels", "ok");
-    log("已將最佳 4 輪 PIDF 套用到 Panels。", "ok");
+    setFields(buildPerPodFieldMap(bests));
+    FTCToast.show("已將 4 輪各自最佳 PIDF 套用到 Panels", "ok");
+    log("已將 4 輪獨立最佳 PIDF 套用到 Panels。", "ok");
   } catch (e) {
     FTCToast.show(e.message, "err");
   }
@@ -1536,29 +2022,44 @@ function applyBestToPanels() {
 function copyCode() {
   const txt = document.getElementById("javaCode").textContent;
   if (!txt) return;
-  FTCClipboard.copy(txt, "已複製 SwerveConstants Java 程式碼！");
+  FTCClipboard.copy(txt, "已複製 4 輪 SwerveConstants Java 程式碼！");
 }
 
 function clearResults() {
-  trialResults = [];
-  bestResult = null;
+  completedSteps = 0;
+  podOptimizers = [null, null, null, null];
+  podChampions = [null, null, null, null];
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`podPhase${i}`).textContent = "待機";
+    document.getElementById(`podStat${i}`).textContent = "best -- | OS -- | 靜差 --";
+  }
+  updatePodCardsHud();
   renderResultsTable();
   document.getElementById("resultBanner").classList.remove("show");
+  onTrialCountInput();
+  document.getElementById("progressFill").style.width = "0%";
 }
 
 function exportCsv() {
-  if (!trialResults.length) return;
-  const header = "Idx,Stage,kP,kI,kD,kF,WorstRise90_s,MaxOvershoot_deg,WorstSettle_s,MaxSsErr_deg,MaxStd_deg,MaxOsc,Perfect,Score,Note";
-  const rows = trialResults.map(t =>
-    [t.idx, t.stage, t.p.toFixed(3), t.i.toFixed(3), t.d.toFixed(4), t.f.toFixed(3),
-     t.worstRise90.toFixed(3), t.maxOvershoot.toFixed(2), t.worstSettle.toFixed(3),
-     t.maxSsErr.toFixed(2), t.maxStd.toFixed(3), t.maxOsc, t.isPerfect, t.score.toFixed(2),
-     `"${t.note.replace(/"/g, '""')}"`].join(",")
-  );
+  if (!podOptimizers.some(o => o && o.trials.length > 0)) return;
+  const header = "Pod,Idx,Stage,kP,kI,kD,kF,Rise90_s,Overshoot_deg,Settle_s,SsErr_deg,Std_deg,Osc,Perfect,Score,Note";
+  const rows = [];
+  for (let i = 0; i < 4; i++) {
+    const opt = podOptimizers[i];
+    if (!opt) continue;
+    for (const t of opt.trials) {
+      rows.push([
+        t.pod, t.idx, t.stage, t.p.toFixed(3), t.i.toFixed(3), t.d.toFixed(4), t.f.toFixed(3),
+        t.rise90.toFixed(3), t.overshootDeg.toFixed(2), t.settleTime.toFixed(3),
+        t.absSsErr.toFixed(2), t.ssStd.toFixed(3), t.oscCount, t.isPerfect, t.score.toFixed(2),
+        `"${t.note.replace(/"/g, '""')}"`
+      ].join(","));
+    }
+  }
   const blob = new Blob(["\uFEFF" + [header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `swerve_pidf_autotune_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+  a.download = `swerve_4pod_pidf_${completedSteps}trials_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
   a.click();
 }
 
