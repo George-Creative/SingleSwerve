@@ -44,6 +44,11 @@ public class SwervePIDTuner extends OpMode {
     public static double kI = 0.0;
     public static double kD = 0.0086;
     public static double kF = 0.015;
+    public static boolean perPodPidf = false;  // true = 4 輪各自使用獨立 PIDF（供 PC 自動調參插件同步調適）
+    public static double lf_kP = 0.0, lf_kI = 0.0, lf_kD = 0.0, lf_kF = 0.0;
+    public static double rf_kP = 0.0, rf_kI = 0.0, rf_kD = 0.0, rf_kF = 0.0;
+    public static double lb_kP = 0.0, lb_kI = 0.0, lb_kD = 0.0, lb_kF = 0.0;
+    public static double rb_kP = 0.0, rb_kI = 0.0, rb_kD = 0.0, rb_kF = 0.0;
     public static double targetDeg = 0.0;      // 車體座標角度：0°=前, +90°=左, -90°=右
     public static double stepAngleDeg = 75.0;  // 預設 75° 避開 90° 翻轉邊界
     public static boolean autoOscillate = false;
@@ -64,7 +69,10 @@ public class SwervePIDTuner extends OpMode {
     private List<LynxModule> lynxModules;
     private TelemetryManager panelsTelemetry;
 
-    private double lastP = Double.NaN, lastI = Double.NaN, lastD = Double.NaN, lastF = Double.NaN;
+    private final double[] lastP = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+    private final double[] lastI = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+    private final double[] lastD = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+    private final double[] lastF = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
     private boolean stepHigh = false;
 
     // 階躍響應指標追蹤
@@ -199,7 +207,14 @@ public class SwervePIDTuner extends OpMode {
 
         telemetry.addData("目標 Pod / 輸出", labels[safeIdx] + " | " + (outputEnabled ? "啟用" : "已暫停(按X恢復)")
                 + (autoOscillate ? " | 自動方波中" : ""));
-        telemetry.addData("PIDF", String.format(Locale.US, "P=%.3f  I=%.4f  D=%.4f  F=%.4f", kP, kI, kD, kF));
+        if (perPodPidf) {
+            telemetry.addData("PIDF(獨立)", String.format(Locale.US,
+                    "LF(%.3f,%.4f,%.3f) RF(%.3f,%.4f,%.3f)", lf_kP, lf_kD, lf_kF, rf_kP, rf_kD, rf_kF));
+            telemetry.addData("PIDF(獨立2)", String.format(Locale.US,
+                    "LB(%.3f,%.4f,%.3f) RB(%.3f,%.4f,%.3f)", lb_kP, lb_kD, lb_kF, rb_kP, rb_kD, rb_kF));
+        } else {
+            telemetry.addData("PIDF", String.format(Locale.US, "P=%.3f  I=%.4f  D=%.4f  F=%.4f", kP, kI, kD, kF));
+        }
         telemetry.addData("角度追蹤(" + labels[focusIdx] + ")",
                 String.format(Locale.US, "目標=%+.1f° | 目前=%+.1f° | 誤差=%+.2f°", targetDeg, currentDeg, axisErrDeg));
         telemetry.addData("階躍指標", String.format(Locale.US,
@@ -235,16 +250,21 @@ public class SwervePIDTuner extends OpMode {
     }
 
     private void applyControllerIfChanged() {
-        if (kP == lastP && kI == lastI && kD == lastD && kF == lastF) {
-            return;
-        }
-        lastP = kP;
-        lastI = kI;
-        lastD = kD;
-        lastF = kF;
+        double[] pArr = perPodPidf ? new double[]{lf_kP, rf_kP, lb_kP, rb_kP} : new double[]{kP, kP, kP, kP};
+        double[] iArr = perPodPidf ? new double[]{lf_kI, rf_kI, lb_kI, rb_kI} : new double[]{kI, kI, kI, kI};
+        double[] dArr = perPodPidf ? new double[]{lf_kD, rf_kD, lb_kD, rb_kD} : new double[]{kD, kD, kD, kD};
+        double[] fArr = perPodPidf ? new double[]{lf_kF, rf_kF, lb_kF, rb_kF} : new double[]{kF, kF, kF, kF};
+
         for (int i = 0; i < 4; i++) {
+            if (pArr[i] == lastP[i] && iArr[i] == lastI[i] && dArr[i] == lastD[i] && fArr[i] == lastF[i]) {
+                continue;
+            }
+            lastP[i] = pArr[i];
+            lastI[i] = iArr[i];
+            lastD[i] = dArr[i];
+            lastF[i] = fArr[i];
             configs[i].turnController.set(
-                    Controller.pid(kP, kI, kD).plus(Controller.proportionalFeedforward(kF))
+                    Controller.pid(pArr[i], iArr[i], dArr[i]).plus(Controller.proportionalFeedforward(fArr[i]))
             );
         }
     }
